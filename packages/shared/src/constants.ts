@@ -1,0 +1,50 @@
+export const OTP_CODE_LENGTH = 6
+export const OTP_TTL_MS = 5 * 60 * 1000
+export const OTP_MAX_ATTEMPTS = 5
+export const OTP_REQUEST_WINDOW_MS = 10 * 60 * 1000
+export const OTP_REQUESTS_PER_WINDOW = 3
+export const OTP_REQUESTS_PER_IP_PER_HOUR = 10
+
+export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60
+export const REFRESH_TOKEN_TTL_DAYS = 30
+
+export const MAX_NEGOTIATION_ROUNDS = 2
+export const OFFER_TTL_MS = 90 * 1000
+export const ORDER_SEARCH_TTL_MS = 5 * 60 * 1000
+export const SEARCH_WIDEN_DELAY_MS = 45 * 1000
+
+export const MIN_TOPUP_PESEWAS = 500
+export const MAX_TOPUP_PESEWAS = 20_000
+
+export interface FeeTier {
+  uptoM: number | null
+  fee: number
+}
+
+export const DEFAULT_FEE_TIERS: readonly FeeTier[] = [
+  { uptoM: 3_000, fee: 200 },
+  { uptoM: 8_000, fee: 300 },
+  { uptoM: null, fee: 400 },
+]
+
+export function feeForDistance(
+  distanceM: number,
+  tiers: readonly FeeTier[] = DEFAULT_FEE_TIERS,
+): number {
+  const tier = tiers.find((t) => t.uptoM === null || distanceM <= t.uptoM)
+  return tier?.fee ?? tiers[tiers.length - 1]!.fee
+}
+
+export interface PricingConfig {
+  base: number
+  perKm: number
+  minFactor: number
+  maxFactor: number
+}
+
+export const DEFAULT_PRICING: PricingConfig = {
+  base: 300,
+  perKm: 150,
+  minFactor: 0.7,
+  maxFactor: 1.6,
+}

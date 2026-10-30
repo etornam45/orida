@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-orida}
+      POSTGRES_USER: ${POSTGRES_USER:-orida}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orida}
+    ports:
+      - "55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-orida} -d ${POSTGRES_DB:-orida}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # S3-compatible object storage for local development only.
+  # MinIO images are no longer publicly pullable, so S3Mock is used instead.
+  s3:
+    image: adobe/s3mock:latest
+    environment:
+      initialBuckets: ${S3_BUCKET:-orida}
+    ports:
+      - "9090:9090"
+      - "9191:9191"
+    volumes:
+      - s3data:/opt/s3mock/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9090/"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  s3data:
