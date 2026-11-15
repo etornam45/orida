@@ -30,7 +30,7 @@ export default function CancelModal() {
         Alert.alert('Cancel failed', errorMessage(res, 'Could not cancel order.'))
         return
       }
-      router.replace('/(tabs)/home')
+      router.replace('/(tabs)')
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Could not cancel order.')
     } finally {

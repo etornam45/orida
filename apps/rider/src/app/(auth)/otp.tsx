@@ -70,7 +70,7 @@ export default function SignInScreen() {
     }
 
     await persistSession(result.data)
-    router.replace('/(app)/home')
+    router.replace('/(tabs)')
   }
 
   return (
