@@ -6,14 +6,19 @@ import {
   Pressable,
   StyleSheet,
   Switch,
-  Text,
   View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { MapCanvas } from '@/components/map-canvas'
 import { useAuth } from '@/lib/auth'
 import { useRiderStore } from '@/lib/rider-store'
-import { colors, radius, spacing, type } from '@/theme'
+import {
+  useTheme,
+  Text,
+  WalletChip,
+  RequestCard,
+  EmptyState,
+} from '@orida/ui'
 
 interface AvailableRequest {
   id: string
@@ -28,6 +33,8 @@ interface AvailableRequest {
 export default function RiderHomeScreen() {
   const router = useRouter()
   const { client } = useAuth()
+  const { colors, space, radius, shadow } = useTheme()
+
   const isOnline = useRiderStore((s) => s.isOnline)
   const setIsOnline = useRiderStore((s) => s.setIsOnline)
   const wallet = useRiderStore((s) => s.wallet)
@@ -61,7 +68,7 @@ export default function RiderHomeScreen() {
             proposedPrice: item.proposedPrice || 2500,
             packageSize: item.packageSize || 'small',
             distanceM: 3500,
-            feePesewas: 200, // Fee if confirmed
+            feePesewas: 200,
           })),
         )
       }
@@ -77,84 +84,79 @@ export default function RiderHomeScreen() {
   }, [fetchRequests])
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* Top Bar: Wallet chip on left, Online switch on right */}
-      <View style={styles.topBar}>
-        <Pressable
-          style={styles.walletChip}
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+      {/* Top Bar: [GH₵12 wallet] Online Switch right */}
+      <View style={[styles.topBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <WalletChip
+          balancePesewas={wallet.balancePesewas}
           onPress={() => router.push('/wallet')}
-        >
-          <Text style={styles.walletText}>
-            GH₵ {(wallet.balancePesewas / 100).toFixed(2)} wallet
-          </Text>
-        </Pressable>
+        />
 
         <View style={styles.onlineContainer}>
-          <Text style={styles.onlineLabel}>{isOnline ? 'Online' : 'Offline'}</Text>
+          <Text variant="headline">{isOnline ? 'Online' : 'Offline'}</Text>
           <Switch
             value={isOnline}
             onValueChange={toggleOnline}
-            trackColor={{ false: colors.border, true: colors.primary }}
+            trackColor={{ false: colors.border, true: colors.brand }}
             thumbColor={colors.surface}
           />
         </View>
       </View>
 
-      {/* Map View */}
+      {/* Map: rider dot only, requests are a list */}
       <View style={styles.mapContainer}>
         <MapCanvas style={styles.map} />
       </View>
 
-      {/* Draggable bottom sheet of requests */}
-      <View style={styles.bottomSheet}>
-        <View style={styles.handle} />
+      {/* Draggable handle + request feed */}
+      <View
+        style={[
+          styles.bottomSheet,
+          shadow.lifted,
+          {
+            backgroundColor: colors.surface,
+            borderTopLeftRadius: radius.sheet,
+            borderTopRightRadius: radius.sheet,
+            borderColor: colors.border,
+            padding: space[4],
+          },
+        ]}
+      >
+        <View style={[styles.handle, { backgroundColor: colors.border }]} />
+
         {!isOnline ? (
-          <View style={styles.offlineBox}>
-            <Text style={styles.offlineTitle}>You are offline</Text>
-            <Text style={styles.offlineDesc}>
-              Switch to Online above to receive delivery requests nearby in Kumasi.
-            </Text>
-          </View>
+          <EmptyState
+            title="You're offline"
+            description="Go online to see requests nearby in Greater Kumasi."
+            actionLabel="Go Online"
+            onAction={() => toggleOnline(true)}
+          />
         ) : requests.length === 0 ? (
-          <View style={styles.offlineBox}>
-            <Text style={styles.offlineTitle}>Looking for requests nearby...</Text>
-            <Text style={styles.offlineDesc}>
-              Incoming package delivery requests within your zone will pop up here.
-            </Text>
-          </View>
+          <EmptyState
+            title="3 requests nearby"
+            description="Broadcasts within Adum and KNUST will appear here."
+          />
         ) : (
-          <View style={styles.feedContainer}>
-            <Text style={type.label}>{requests.length} requests nearby</Text>
+          <View style={{ gap: space[3] }}>
+            <Text variant="caption" color={colors.textMuted}>
+              {requests.length} requests nearby
+            </Text>
             <FlatList
               data={requests}
               keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.list}
+              contentContainerStyle={{ gap: space[3], paddingBottom: 24 }}
               renderItem={({ item }) => (
-                <View style={styles.card}>
-                  <View style={styles.cardHeader}>
-                    <Text style={styles.priceTag}>
-                      GH₵ {((item.proposedPrice || 2500) / 100).toFixed(0)}
-                    </Text>
-                    <Text style={styles.distanceBadge}>0.8 km away</Text>
-                  </View>
-                  <Text style={styles.feeNotice}>
-                    Fee if confirmed: GH₵ {(item.feePesewas / 100).toFixed(2)}
-                  </Text>
-                  <View style={styles.routeBox}>
-                    <Text style={styles.routePoint} numberOfLines={1}>
-                      ● {item.pickup?.text || 'Pickup point'}
-                    </Text>
-                    <Text style={styles.routePoint} numberOfLines={1}>
-                      ■ {item.dropoff?.text || 'Drop-off point'}
-                    </Text>
-                  </View>
-                  <Pressable
-                    style={styles.offerBtn}
-                    onPress={() => router.push(`/request/${item.id}`)}
-                  >
-                    <Text style={styles.offerBtnText}>Make an offer</Text>
-                  </Pressable>
-                </View>
+                <RequestCard
+                  request={{
+                    id: item.id,
+                    pickupText: item.pickup?.text || 'Kejetia Market',
+                    dropoffText: item.dropoff?.text || 'KNUST Main Gate',
+                    pricePesewas: item.proposedPrice || 2500,
+                    feePesewas: item.feePesewas || 200,
+                    distanceKm: 0.8,
+                  }}
+                  onMakeOffer={() => router.push(`/request/${item.id}`)}
+                />
               )}
             />
           </View>
@@ -165,72 +167,28 @@ export default function RiderHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
     zIndex: 10,
   },
-  walletChip: {
-    backgroundColor: colors.surfaceMuted,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  walletText: { fontSize: 13, fontWeight: '700', color: colors.text },
-  onlineContainer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  onlineLabel: { fontSize: 14, fontWeight: '700', color: colors.text },
+  onlineContainer: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   mapContainer: { flex: 1 },
   map: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   bottomSheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: spacing.md,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
-    maxHeight: '50%',
+    maxHeight: '52%',
   },
   handle: {
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.border,
     alignSelf: 'center',
-    marginBottom: spacing.sm,
+    marginBottom: 10,
   },
-  offlineBox: { alignItems: 'center', padding: spacing.xl, gap: spacing.xs },
-  offlineTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
-  offlineDesc: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
-  feedContainer: { gap: spacing.sm },
-  list: { gap: spacing.md, paddingBottom: spacing.lg },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.xs,
-  },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  priceTag: { fontSize: 20, fontWeight: '800', color: colors.text },
-  distanceBadge: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
-  feeNotice: { fontSize: 12, color: colors.primary, fontWeight: '600' },
-  routeBox: { marginVertical: 4, gap: 2 },
-  routePoint: { fontSize: 13, color: colors.text },
-  offerBtn: {
-    backgroundColor: colors.primary,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
-  },
-  offerBtnText: { color: colors.primaryText, fontWeight: '700', fontSize: 14 },
 })

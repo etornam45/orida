@@ -1,16 +1,17 @@
-import { Ionicons } from '@expo/vector-icons'
 import { Tabs } from 'expo-router'
-import { StyleSheet, View } from 'react-native'
-import { colors } from '@/theme'
+import { StyleSheet } from 'react-native'
+import { useTheme, SolarIcon } from '@orida/ui'
 
 export default function TabLayout() {
+  const { colors } = useTheme()
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: styles.tabBar,
+        tabBarActiveTintColor: colors.brand,
+        tabBarInactiveTintColor: colors.tabInactive,
+        tabBarStyle: [styles.tabBar, { backgroundColor: colors.tabBg, borderTopColor: colors.tabBorder }],
         tabBarLabelStyle: styles.label,
       }}
     >
@@ -18,21 +19,27 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={String(color || colors.textMuted)} />,
+          tabBarIcon: ({ color, focused }) => (
+            <SolarIcon name="home" size={24} color={color} active={focused} />
+          ),
         }}
       />
       <Tabs.Screen
         name="orders"
         options={{
           title: 'Orders',
-          tabBarIcon: ({ color, size }) => <Ionicons name="receipt" size={size} color={String(color || colors.textMuted)} />,
+          tabBarIcon: ({ color, focused }) => (
+            <SolarIcon name="orders" size={24} color={color} active={focused} />
+          ),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={String(color || colors.textMuted)} />,
+          tabBarIcon: ({ color, focused }) => (
+            <SolarIcon name="profile" size={24} color={color} active={focused} />
+          ),
         }}
       />
     </Tabs>
@@ -41,8 +48,6 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   tabBar: {
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
     height: 60,
     paddingBottom: 8,
     paddingTop: 6,

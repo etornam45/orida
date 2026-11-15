@@ -5,5 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@solar-icons/react-native": "^2.6.0",
+    "react-native-svg": "^15.16.1"
   }
 }

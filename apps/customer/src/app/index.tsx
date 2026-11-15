@@ -1,20 +1,22 @@
 import { Redirect } from 'expo-router'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { useAuth } from '@/lib/auth'
-import { colors } from '@/theme'
+import { useTheme } from '@orida/ui'
 
 export default function IndexScreen() {
   const { session, loading } = useAuth()
+  const { colors } = useTheme()
 
   if (loading) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={colors.primary} />
+      <View style={[styles.loading, { backgroundColor: colors.bg }]}>
+        <ActivityIndicator color={colors.brand} />
       </View>
     )
   }
 
-  return <Redirect href={session ? '/(app)/home' : '/sign-in'} />
+  // Go to tabs if session exists, else welcome screen
+  return <Redirect href={session ? '/(tabs)' : '/(auth)/welcome'} />
 }
 
 const styles = StyleSheet.create({
@@ -22,6 +24,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
   },
 })

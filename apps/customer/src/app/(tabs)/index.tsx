@@ -1,18 +1,22 @@
 import { useRouter } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { MapCanvas } from '@/components/map-canvas'
 import { useAuth } from '@/lib/auth'
 import { useDraftOrderStore } from '@/lib/draft-store'
-import { colors, radius, spacing, type } from '@/theme'
+import {
+  useTheme,
+  Text,
+  Button,
+  StatusPill,
+  SolarIcon,
+} from '@orida/ui'
 
 interface ActiveOrder {
   id: string
@@ -26,8 +30,8 @@ interface ActiveOrder {
 export default function CustomerHomeScreen() {
   const router = useRouter()
   const { client, session } = useAuth()
+  const { colors, space, radius, shadow } = useTheme()
   const [activeOrder, setActiveOrder] = useState<ActiveOrder | null>(null)
-  const [loadingOrder, setLoadingOrder] = useState(true)
   const resetDraft = useDraftOrderStore((s) => s.reset)
 
   const loadActiveOrder = useCallback(async () => {
@@ -45,8 +49,6 @@ export default function CustomerHomeScreen() {
       setActiveOrder(null)
     } catch {
       setActiveOrder(null)
-    } finally {
-      setLoadingOrder(false)
     }
   }, [client])
 
@@ -67,41 +69,53 @@ export default function CustomerHomeScreen() {
   const firstName = session?.user?.fullName?.split(' ')[0] || 'Kwame'
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View>
-          <Text style={styles.greeting}>Hi, {firstName}</Text>
-          <Text style={type.small}>Greater Kumasi</Text>
+          <Text variant="title">Hi, {firstName}</Text>
+          <Text variant="small" color={colors.textMuted}>Greater Kumasi</Text>
         </View>
         <Pressable
-          style={styles.notifButton}
+          style={[styles.notifButton, { backgroundColor: colors.surfaceMuted, borderRadius: radius.full }]}
           onPress={() => router.push('/profile/notifications')}
           accessibilityLabel="Notifications"
         >
-          <Text style={styles.notifIcon}>🔔</Text>
+          <SolarIcon name="bell" size={20} color={colors.text} />
         </Pressable>
       </View>
 
       {/* Active order card if any */}
       {activeOrder && (
-        <Pressable style={styles.activeCard} onPress={resumeActiveOrder}>
+        <Pressable
+          style={[
+            styles.activeCard,
+            shadow.card,
+            { backgroundColor: colors.surface, borderColor: colors.brand, borderRadius: radius.lg },
+          ]}
+          onPress={resumeActiveOrder}
+        >
           <View style={styles.activeHeader}>
-            <View style={styles.activeBadge}>
-              <Text style={styles.activeBadgeText}>
-                {activeOrder.status === 'searching'
+            <StatusPill
+              label={
+                activeOrder.status === 'searching'
                   ? 'Finding rider'
                   : activeOrder.status === 'confirmed'
-                    ? 'Rider confirmed'
-                    : 'On the way'}
-              </Text>
-            </View>
-            <Text style={styles.activeCode}>#{activeOrder.id.slice(-5).toUpperCase()}</Text>
+                    ? 'Rider on the way'
+                    : 'In transit'
+              }
+              tone={activeOrder.status === 'searching' ? 'warning' : 'brand'}
+            />
+            <Text variant="caption" color={colors.brandText} style={{ fontWeight: '800' }}>
+              #{activeOrder.id.slice(-5).toUpperCase()}
+            </Text>
           </View>
-          <Text style={styles.activeDestination} numberOfLines={1}>
+          <Text variant="headline" numberOfLines={1}>
             To: {activeOrder.dropoff?.text || 'Dropoff location'}
           </Text>
-          <Text style={styles.activeAction}>Tap to view live tracking →</Text>
+          <Text variant="small" color={colors.brand} style={{ fontWeight: '700' }}>
+            Tap to resume tracking →
+          </Text>
         </Pressable>
       )}
 
@@ -110,54 +124,62 @@ export default function CustomerHomeScreen() {
         <MapCanvas style={styles.map} />
       </View>
 
-      {/* Bottom Card */}
-      <View style={styles.bottomCard}>
-        <Pressable style={styles.sendButton} onPress={startNewOrder}>
-          <View style={styles.sendIconCircle}>
-            <Text style={styles.sendIcon}>▸</Text>
-          </View>
-          <View style={styles.sendTextContainer}>
-            <Text style={styles.sendTitle}>Send a package</Text>
-            <Text style={styles.sendSubtitle}>Get quotes and live offers from nearby riders</Text>
-          </View>
-        </Pressable>
+      {/* Bottom Card (Raised) */}
+      <View
+        style={[
+          styles.bottomCard,
+          shadow.lifted,
+          {
+            backgroundColor: colors.surface,
+            borderTopLeftRadius: radius.sheet,
+            borderTopRightRadius: radius.sheet,
+            borderColor: colors.border,
+            padding: space[4],
+            gap: space[3],
+          },
+        ]}
+      >
+        {/* Primary CTA: Send a package */}
+        <Button
+          title="▸ Send a package"
+          variant="primary"
+          size="lg"
+          onPress={startNewOrder}
+        />
 
         {/* Quick Saved places chips */}
         <View style={styles.chipsRow}>
           <Pressable
-            style={styles.chip}
+            style={[styles.chip, { backgroundColor: colors.surfaceMuted, borderRadius: radius.full }]}
             onPress={() => router.push('/place-picker')}
           >
-            <Text style={styles.chipIcon}>🏠</Text>
-            <Text style={styles.chipText}>Home</Text>
+            <SolarIcon name="home" size={16} color={colors.text} />
+            <Text variant="small" style={{ fontWeight: '700' }}>Home</Text>
           </Pressable>
           <Pressable
-            style={styles.chip}
+            style={[styles.chip, { backgroundColor: colors.surfaceMuted, borderRadius: radius.full }]}
             onPress={() => router.push('/place-picker')}
           >
-            <Text style={styles.chipIcon}>💼</Text>
-            <Text style={styles.chipText}>Work</Text>
+            <SolarIcon name="box" size={16} color={colors.text} />
+            <Text variant="small" style={{ fontWeight: '700' }}>Work</Text>
           </Pressable>
           <Pressable
-            style={styles.chip}
+            style={[styles.chip, { backgroundColor: colors.surfaceMuted, borderRadius: radius.full }]}
             onPress={() => router.push('/profile/places')}
           >
-            <Text style={styles.chipIcon}>📍</Text>
-            <Text style={styles.chipText}>Saved Places</Text>
+            <SolarIcon name="map" size={16} color={colors.text} />
+            <Text variant="small" style={{ fontWeight: '700' }}>Saved Places</Text>
           </Pressable>
         </View>
 
-        {/* Recent Locations */}
+        {/* 2 Recents as ListRows */}
         <View style={styles.recentContainer}>
-          <Text style={type.label}>Recent</Text>
-          <Pressable
-            style={styles.recentRow}
-            onPress={startNewOrder}
-          >
-            <Text style={styles.recentPin}>🕒</Text>
+          <Text variant="caption" color={colors.textMuted}>Recent</Text>
+          <Pressable style={styles.recentRow} onPress={startNewOrder}>
+            <SolarIcon name="clock" size={18} color={colors.textMuted} />
             <View style={styles.recentTexts}>
-              <Text style={styles.recentTitle}>Kejetia Market, Adum</Text>
-              <Text style={styles.recentDesc}>Near Central Pharmacy</Text>
+              <Text variant="headline">Kejetia Market, Adum</Text>
+              <Text variant="small" color={colors.textMuted}>Near Central Pharmacy</Text>
             </View>
           </Pressable>
         </View>
@@ -167,151 +189,58 @@ export default function CustomerHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
-  },
-  greeting: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.text,
-    letterSpacing: -0.4,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
   },
   notifButton: {
     width: 44,
     height: 44,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  notifIcon: { fontSize: 18 },
   activeCard: {
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    padding: spacing.md,
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    gap: 4,
+    marginHorizontal: 16,
+    marginTop: 8,
+    padding: 14,
+    borderWidth: 1.5,
+    gap: 6,
   },
   activeHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  activeBadge: {
-    backgroundColor: colors.accent,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-  },
-  activeBadgeText: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  activeCode: {
-    color: colors.primaryText,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  activeDestination: {
-    color: colors.primaryText,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  activeAction: {
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 2,
-  },
   mapContainer: { flex: 1, position: 'relative' },
   map: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   bottomCard: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: spacing.lg,
-    gap: spacing.md,
     borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  sendButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.primarySoft,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    gap: spacing.md,
-  },
-  sendIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendIcon: {
-    color: colors.primaryText,
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  sendTextContainer: { flex: 1 },
-  sendTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  sendSubtitle: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 2,
   },
   chipsRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: 8,
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: radius.pill,
     gap: 6,
   },
-  chipIcon: { fontSize: 14 },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text,
-  },
   recentContainer: {
-    gap: spacing.xs,
-    marginTop: 4,
+    gap: 4,
+    marginTop: 2,
   },
   recentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 8,
-    gap: spacing.md,
+    gap: 12,
   },
-  recentPin: { fontSize: 16 },
   recentTexts: { flex: 1 },
-  recentTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  recentDesc: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
 })

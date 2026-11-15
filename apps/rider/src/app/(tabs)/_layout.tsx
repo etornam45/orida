@@ -1,16 +1,17 @@
-import { Ionicons } from '@expo/vector-icons'
 import { Tabs } from 'expo-router'
 import { StyleSheet } from 'react-native'
-import { colors } from '@/theme'
+import { useTheme, SolarIcon } from '@orida/ui'
 
 export default function RiderTabsLayout() {
+  const { colors } = useTheme()
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: styles.tabBar,
+        tabBarActiveTintColor: colors.brand,
+        tabBarInactiveTintColor: colors.tabInactive,
+        tabBarStyle: [styles.tabBar, { backgroundColor: colors.tabBg, borderTopColor: colors.tabBorder }],
         tabBarLabelStyle: styles.label,
       }}
     >
@@ -18,28 +19,36 @@ export default function RiderTabsLayout() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color, size }) => <Ionicons name="map" size={size} color={String(color || colors.textMuted)} />,
+          tabBarIcon: ({ color, focused }) => (
+            <SolarIcon name="map" size={24} color={color} active={focused} />
+          ),
         }}
       />
       <Tabs.Screen
         name="jobs"
         options={{
           title: 'Jobs',
-          tabBarIcon: ({ color, size }) => <Ionicons name="briefcase" size={size} color={String(color || colors.textMuted)} />,
+          tabBarIcon: ({ color, focused }) => (
+            <SolarIcon name="orders" size={24} color={color} active={focused} />
+          ),
         }}
       />
       <Tabs.Screen
         name="earnings"
         options={{
           title: 'Earnings',
-          tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart" size={size} color={String(color || colors.textMuted)} />,
+          tabBarIcon: ({ color, focused }) => (
+            <SolarIcon name="card" size={24} color={color} active={focused} />
+          ),
         }}
       />
       <Tabs.Screen
         name="wallet"
         options={{
           title: 'Wallet',
-          tabBarIcon: ({ color, size }) => <Ionicons name="wallet" size={size} color={String(color || colors.textMuted)} />,
+          tabBarIcon: ({ color, focused }) => (
+            <SolarIcon name="wallet" size={24} color={color} active={focused} />
+          ),
         }}
       />
     </Tabs>
@@ -48,8 +57,6 @@ export default function RiderTabsLayout() {
 
 const styles = StyleSheet.create({
   tabBar: {
-    backgroundColor: colors.surface,
-    borderTopColor: colors.border,
     height: 60,
     paddingBottom: 8,
     paddingTop: 6,

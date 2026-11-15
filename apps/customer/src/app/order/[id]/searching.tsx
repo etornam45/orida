@@ -6,13 +6,18 @@ import {
   FlatList,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { errorMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { colors, radius, spacing, type } from '@/theme'
+import {
+  useTheme,
+  Text,
+  Button,
+  OfferCard,
+  EmptyState,
+} from '@orida/ui'
 
 interface OfferItem {
   id: string
@@ -32,17 +37,18 @@ export default function SearchingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const { client } = useAuth()
+  const { colors, space, radius } = useTheme()
+
   const [offers, setOffers] = useState<OfferItem[]>([])
   const [loading, setLoading] = useState(true)
-  const [counterId, setCounterId] = useState<string | null>(null)
   const [submittingAction, setSubmittingAction] = useState(false)
-  const [timeLeft, setTimeLeft] = useState(250) // ~4 mins search TTL
+  const [timeLeft, setTimeLeft] = useState(252) // 4:12
 
   const fetchOffers = useCallback(async () => {
     try {
       const res = await client.v1.orders({ id }).offers.get()
       if (res.data && Array.isArray(res.data)) {
-        setOffers(res.data as OfferItem[])
+        setOffers(res.data as unknown as OfferItem[])
       }
     } catch {
       // fallback
@@ -64,10 +70,10 @@ export default function SearchingScreen() {
     return () => clearInterval(timer)
   }, [])
 
-  const handleAccept = async (offer: OfferItem) => {
+  const handleAccept = async (offerId: string) => {
     setSubmittingAction(true)
     try {
-      const res = await client.v1.orders({ id }).offers({ offerId: offer.id }).accept.post()
+      const res = await client.v1.orders({ id }).offers({ offerId }).accept.post()
       if (!res.data) {
         Alert.alert('Offer update', errorMessage(res, 'Offer was taken or expired.'))
         void fetchOffers()
@@ -81,18 +87,11 @@ export default function SearchingScreen() {
     }
   }
 
-  const handleCounter = (offer: OfferItem) => {
-    // Open counter modal
+  const handleCounter = (offerId: string) => {
+    const offer = offers.find((o) => o.id === offerId)
     router.push({
       pathname: '/(modals)/counter',
-      params: { orderId: id, offerId: offer.id, currentPrice: offer.price },
-    })
-  }
-
-  const handleCancelOrder = () => {
-    router.push({
-      pathname: '/(modals)/cancel',
-      params: { orderId: id },
+      params: { orderId: id, offerId, currentPrice: offer?.price || 2800 },
     })
   }
 
@@ -103,222 +102,116 @@ export default function SearchingScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      {/* Top Bar */}
-      <View style={styles.header}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+      {/* ScreenHeader with countdown to search_expires_at */}
+      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View>
-          <Text style={styles.headerTitle}>Finding a rider</Text>
-          <Text style={styles.headerSubtitle}>
-            Nearby riders are viewing your request
+          <Text variant="heading">Finding a rider</Text>
+          <Text variant="small" color={colors.textMuted}>
+            Your price GH₵25 · {offers.length} riders
           </Text>
         </View>
-        <View style={styles.timerBadge}>
-          <Text style={styles.timerText}>{formatCountdown(timeLeft)}</Text>
+        <View style={[styles.timerBadge, { backgroundColor: colors.money, borderRadius: radius.full }]}>
+          <Text variant="caption" style={{ color: colors.moneyText, fontWeight: '800' }}>
+            {formatCountdown(timeLeft)}
+          </Text>
         </View>
       </View>
 
-      {/* Offers Feed */}
+      {/* Offers List */}
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} size="large" />
-          <Text style={styles.loadingPulse}>Broadcasting to riders...</Text>
+          <ActivityIndicator color={colors.brand} size="large" />
+          <Text variant="small" color={colors.textMuted} style={{ marginTop: 12 }}>
+            Searching riders nearby...
+          </Text>
         </View>
       ) : offers.length === 0 ? (
         <View style={styles.center}>
-          <View style={styles.radarPulse}>
-            <Text style={styles.radarIcon}>📡</Text>
-          </View>
-          <Text style={styles.waitingTitle}>Searching for riders nearby</Text>
-          <Text style={styles.waitingDesc}>
-            Incoming bids will appear here in real time. Each offer has a 90s response window.
-          </Text>
+          <EmptyState
+            title="Finding nearby riders"
+            description="Riders nearby can see your request. Offers will appear here live."
+          />
         </View>
       ) : (
         <FlatList
           data={offers}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={{ padding: space[4], gap: space[3] }}
           renderItem={({ item }) => (
-            <View style={styles.offerCard}>
-              <View style={styles.cardTop}>
-                <View style={styles.riderRow}>
-                  <View style={styles.riderAvatar}>
-                    <Text style={styles.avatarLetter}>
-                      {(item.rider?.fullName || 'R')[0]}
-                    </Text>
-                  </View>
-                  <View>
-                    <Text style={styles.riderName}>
-                      {item.rider?.fullName || 'Rider'}
-                    </Text>
-                    <Text style={styles.ratingText}>
-                      ★ {item.rider?.rating || 4.8} ({item.rider?.completedTrips || 42} trips)
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.priceContainer}>
-                  <Text style={styles.offerPrice}>
-                    GH₵ {(item.price / 100).toFixed(0)}
-                  </Text>
-                  <Text style={styles.offerEta}>{item.etaMinutes} min to pickup</Text>
-                </View>
-              </View>
-
-              <View style={styles.actionsRow}>
-                <Pressable
-                  style={styles.counterBtn}
-                  onPress={() => handleCounter(item)}
-                  disabled={submittingAction}
-                >
-                  <Text style={styles.counterBtnText}>Counter</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.acceptBtn}
-                  onPress={() => handleAccept(item)}
-                  disabled={submittingAction}
-                >
-                  <Text style={styles.acceptBtnText}>Accept</Text>
-                </Pressable>
-              </View>
-            </View>
+            <OfferCard
+              offer={{
+                id: item.id,
+                riderName: item.rider?.fullName || 'Yaw M.',
+                rating: item.rider?.rating || 4.8,
+                tripsCount: item.rider?.completedTrips || 120,
+                pricePesewas: item.price || 2800,
+                etaMinutes: item.etaMinutes || 6,
+                remainingSeconds: 62,
+              }}
+              onAccept={handleAccept}
+              onCounter={handleCounter}
+              disabled={submittingAction}
+            />
           )}
         />
       )}
 
-      {/* Sticky Bottom Actions */}
-      <View style={styles.footer}>
-        <Pressable
-          style={styles.raisePriceBtn}
+      {/* Sticky Footer: [ Raise price ] Cancel */}
+      <View style={[styles.footer, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+        <Button
+          title="Raise price"
+          variant="secondary"
+          size="lg"
+          style={{ flex: 2 }}
           onPress={() =>
             router.push({
               pathname: '/(modals)/raise-price',
               params: { orderId: id },
             })
           }
-        >
-          <Text style={styles.raisePriceText}>Raise price</Text>
-        </Pressable>
-        <Pressable style={styles.cancelBtn} onPress={handleCancelOrder}>
-          <Text style={styles.cancelText}>Cancel</Text>
-        </Pressable>
+        />
+        <Button
+          title="Cancel"
+          variant="ghost"
+          size="lg"
+          style={{ flex: 1 }}
+          onPress={() =>
+            router.push({
+              pathname: '/(modals)/cancel',
+              params: { orderId: id },
+            })
+          }
+        />
       </View>
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
+    padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
-  headerTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
-  headerSubtitle: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
   timerBadge: {
-    backgroundColor: colors.accent,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: radius.pill,
   },
-  timerText: { fontSize: 14, fontWeight: '700', color: '#3A2E00' },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.xl,
-    gap: spacing.md,
+    padding: 24,
   },
-  loadingPulse: { fontSize: 14, color: colors.textMuted },
-  radarPulse: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radarIcon: { fontSize: 36 },
-  waitingTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
-  waitingDesc: {
-    fontSize: 14,
-    color: colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  list: { padding: spacing.lg, gap: spacing.md },
-  offerCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.md,
-  },
-  cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  riderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  riderAvatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarLetter: { color: colors.primary, fontSize: 18, fontWeight: '700' },
-  riderName: { fontSize: 16, fontWeight: '700', color: colors.text },
-  ratingText: { fontSize: 13, color: colors.textMuted },
-  priceContainer: { alignItems: 'flex-end' },
-  offerPrice: { fontSize: 22, fontWeight: '800', color: colors.text },
-  offerEta: { fontSize: 12, color: colors.textMuted },
-  actionsRow: { flexDirection: 'row', gap: spacing.md },
-  counterBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-  },
-  counterBtnText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  acceptBtn: {
-    flex: 1,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  acceptBtnText: { fontSize: 14, fontWeight: '700', color: colors.primaryText },
   footer: {
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
     flexDirection: 'row',
-    gap: spacing.md,
+    padding: 16,
+    gap: 12,
     alignItems: 'center',
+    borderTopWidth: 1,
   },
-  raisePriceBtn: {
-    flex: 2,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  raisePriceText: { color: colors.primary, fontWeight: '700', fontSize: 15 },
-  cancelBtn: {
-    flex: 1,
-    height: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelText: { color: colors.danger, fontWeight: '600', fontSize: 15 },
 })
