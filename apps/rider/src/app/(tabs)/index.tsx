@@ -8,7 +8,6 @@ import {
   Switch,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { MapCanvas } from '@/components/map-canvas'
 import { useAuth } from '@/lib/auth'
 import { useRiderStore } from '@/lib/rider-store'
@@ -18,6 +17,7 @@ import {
   WalletChip,
   RequestCard,
   EmptyState,
+  Screen,
 } from '@orida/ui'
 
 interface AvailableRequest {
@@ -84,7 +84,7 @@ export default function RiderHomeScreen() {
   }, [fetchRequests])
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+    <Screen edges={['top']} backgroundColor={colors.surface}>
       {/* Top Bar: [GH₵12 wallet] Online Switch right */}
       <View style={[styles.topBar, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <WalletChip
@@ -162,7 +162,7 @@ export default function RiderHomeScreen() {
           </View>
         )}
       </View>
-    </SafeAreaView>
+    </Screen>
   )
 }
 

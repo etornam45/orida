@@ -1,32 +1,42 @@
 import { useRouter } from 'expo-router'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { colors, radius, spacing, type } from '@/theme'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { useTheme, Text, Screen, SolarIcon } from '@orida/ui'
 
-export default function GenericProfilePage() {
+export default function HelpProfilePage() {
   const router = useRouter()
+  const { colors, space } = useTheme()
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backText}>← Back</Text>
+    <Screen edges={['top']} backgroundColor={colors.surface}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
+          <SolarIcon name="arrowLeft" size={20} color={colors.text} />
         </Pressable>
+        <Text variant="heading" color={colors.text}>Help & Support</Text>
       </View>
-      <View style={styles.center}>
-        <Text style={type.heading}>Saved Places</Text>
-        <Text style={styles.subtitle}>
-          Save frequently used pickup and drop-off spots across Greater Kumasi.
+      <View style={[styles.center, { padding: space[6], gap: space[3] }]}>
+        <SolarIcon name="phone" size={48} color={colors.brand} />
+        <Text variant="headline" color={colors.text} style={{ textAlign: 'center' }}>
+          Kumasi Support Team
+        </Text>
+        <Text variant="body" color={colors.textMuted} style={styles.subtitle}>
+          Need help with an ongoing delivery or dispute? Call our local support directly or send a message via WhatsApp.
         </Text>
       </View>
-    </SafeAreaView>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  header: { padding: spacing.md },
-  backBtn: { padding: spacing.xs },
-  backText: { color: colors.primary, fontSize: 16, fontWeight: '600' },
-  center: { padding: spacing.xl, gap: spacing.sm, alignItems: 'center' },
-  subtitle: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+  header: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  backBtn: { padding: 4 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  subtitle: { textAlign: 'center', lineHeight: 22 },
 })

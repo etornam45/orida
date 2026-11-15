@@ -1,32 +1,49 @@
 import { useRouter } from 'expo-router'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { colors, radius, spacing, type } from '@/theme'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { useTheme, Text, Screen, SolarIcon, Button } from '@orida/ui'
 
-export default function GenericProfilePage() {
+export default function DeleteAccountProfilePage() {
   const router = useRouter()
+  const { colors, space } = useTheme()
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backText}>← Back</Text>
+    <Screen edges={['top']} backgroundColor={colors.surface}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
+          <SolarIcon name="arrowLeft" size={20} color={colors.text} />
         </Pressable>
+        <Text variant="heading" color={colors.text}>Delete Account</Text>
       </View>
-      <View style={styles.center}>
-        <Text style={type.heading}>Saved Places</Text>
-        <Text style={styles.subtitle}>
-          Save frequently used pickup and drop-off spots across Greater Kumasi.
+      <View style={[styles.center, { padding: space[6], gap: space[4] }]}>
+        <Text variant="headline" color={colors.danger} style={{ textAlign: 'center' }}>
+          Permanent Account Deletion
         </Text>
+        <Text variant="body" color={colors.textMuted} style={styles.subtitle}>
+          Deleting your Orida account removes your active errand history, saved spots, and active sessions. This action cannot be reversed.
+        </Text>
+        <View style={{ width: '100%', marginTop: space[4] }}>
+          <Button
+            title="Delete My Account"
+            variant="danger"
+            size="lg"
+            onPress={() => router.back()}
+          />
+        </View>
       </View>
-    </SafeAreaView>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  header: { padding: spacing.md },
-  backBtn: { padding: spacing.xs },
-  backText: { color: colors.primary, fontSize: 16, fontWeight: '600' },
-  center: { padding: spacing.xl, gap: spacing.sm, alignItems: 'center' },
-  subtitle: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+  header: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  backBtn: { padding: 4 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  subtitle: { textAlign: 'center', lineHeight: 22 },
 })

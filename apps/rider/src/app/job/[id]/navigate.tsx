@@ -9,7 +9,6 @@ import {
   StyleSheet,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { errorMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import {
@@ -19,6 +18,7 @@ import {
   Field,
   Banner,
   SolarIcon,
+  Screen,
 } from '@orida/ui'
 
 type JobStatus = 'confirmed' | 'in_transit' | 'delivered' | 'completed' | 'cancelled'
@@ -99,7 +99,7 @@ export default function ActiveJobScreen() {
   const isInTransit = order.status === 'in_transit'
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+    <Screen edges={['top']} backgroundColor={colors.surface}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
@@ -216,7 +216,7 @@ export default function ActiveJobScreen() {
           style={{ marginTop: space[2], marginBottom: space[4] }}
         />
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   )
 }
 

@@ -6,20 +6,26 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { Button } from '@/components/button'
-import { TextField } from '@/components/text-field'
 import { errorMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { colors, radius, spacing, type } from '@/theme'
+import {
+  useTheme,
+  Text,
+  Button,
+  Field,
+  PriceStepper,
+  RouteSummary,
+  Screen,
+  SolarIcon,
+} from '@orida/ui'
 
 export default function RequestDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const { client } = useAuth()
+  const { colors, space, radius } = useTheme()
   const [order, setOrder] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [offerPrice, setOfferPrice] = useState(2500)
@@ -66,50 +72,55 @@ export default function RequestDetailScreen() {
 
   if (loading || !order) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
+      <Screen edges={['top', 'bottom']} backgroundColor={colors.bg}>
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.brand} />
+        </View>
+      </Screen>
     )
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.card}>
-          <Text style={type.label}>CUSTOMER'S PROPOSED PRICE</Text>
-          <Text style={styles.priceHero}>
+    <Screen edges={['top', 'bottom']} backgroundColor={colors.surface}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
+          <SolarIcon name="arrowLeft" size={20} color={colors.text} />
+        </Pressable>
+        <Text variant="heading" color={colors.text}>Order Offer</Text>
+      </View>
+
+      <ScrollView contentContainerStyle={[styles.container, { padding: space[4], gap: space[4] }]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
+          <Text variant="caption" color={colors.textMuted}>CUSTOMER'S PROPOSED PRICE</Text>
+          <Text variant="priceXl" color={colors.money}>
             GH₵ {((order.proposedPrice || 2500) / 100).toFixed(0)}
           </Text>
-          <Text style={styles.feeNotice}>Platform fee if confirmed: GH₵ 2.00</Text>
+          <Text variant="small" color={colors.brand} style={{ fontWeight: '600' }}>
+            Commission if confirmed: GH₵ 2.00
+          </Text>
         </View>
 
-        <View style={styles.card}>
-          <Text style={type.label}>ROUTE</Text>
-          <Text style={styles.routeItem}>● Pickup: {order.pickup?.text}</Text>
-          <Text style={styles.routeItem}>■ Drop-off: {order.dropoff?.text}</Text>
-          <Text style={styles.pkgSize}>Size: {order.packageSize?.toUpperCase()}</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
+          <Text variant="headline" color={colors.text} style={{ marginBottom: space[2] }}>Route Details</Text>
+          <RouteSummary
+            pickupText={order.pickup?.text || 'Kejetia Market'}
+            dropoffText={order.dropoff?.text || 'KNUST Gate'}
+            distanceKm={order.distanceMeters ? order.distanceMeters / 1000 : undefined}
+          />
         </View>
 
-        <View style={styles.card}>
-          <Text style={type.label}>YOUR OFFER</Text>
-          <View style={styles.stepperRow}>
-            <Pressable
-              style={styles.stepBtn}
-              onPress={() => setOfferPrice((p) => Math.max(1500, p - 100))}
-            >
-              <Text style={styles.stepBtnText}>⊖</Text>
-            </Pressable>
-            <Text style={styles.offerDisplay}>GH₵ {(offerPrice / 100).toFixed(0)}</Text>
-            <Pressable
-              style={styles.stepBtn}
-              onPress={() => setOfferPrice((p) => p + 100)}
-            >
-              <Text style={styles.stepBtnText}>⊕</Text>
-            </Pressable>
-          </View>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, gap: space[3] }]}>
+          <Text variant="headline" color={colors.text}>Your Offer & ETA</Text>
+          <PriceStepper
+            valuePesewas={offerPrice}
+            onChange={setOfferPrice}
+            minPesewas={1500}
+            maxPesewas={10000}
+            stepPesewas={100}
+          />
 
-          <TextField
-            label="Estimated Arrival at Pickup (Minutes)"
+          <Field
+            label="Estimated Pickup Arrival (Minutes)"
             value={eta}
             onChangeText={setEta}
             keyboardType="number-pad"
@@ -119,45 +130,32 @@ export default function RequestDetailScreen() {
 
         <Button
           title={`Send Offer: GH₵ ${(offerPrice / 100).toFixed(0)}`}
+          variant="primary"
+          size="lg"
           onPress={handleMakeOffer}
           loading={submitting}
+          style={{ marginTop: space[2], marginBottom: space[4] }}
         />
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: spacing.lg, gap: spacing.md },
-  card: {
-    backgroundColor: colors.surface,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.xs,
-  },
-  priceHero: { fontSize: 32, fontWeight: '800', color: colors.text },
-  feeNotice: { fontSize: 13, color: colors.primary, fontWeight: '700' },
-  routeItem: { fontSize: 14, color: colors.text, marginVertical: 2 },
-  pkgSize: { fontSize: 13, color: colors.textMuted, marginTop: 4 },
-  stepperRow: {
+  header: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xl,
-    marginVertical: spacing.md,
+    gap: 12,
   },
-  stepBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
+  backBtn: { padding: 4 },
+  container: { flexGrow: 1 },
+  card: {
+    padding: 16,
+    borderWidth: 1,
+    gap: 8,
   },
-  stepBtnText: { fontSize: 24, fontWeight: '700' },
-  offerDisplay: { fontSize: 28, fontWeight: '800', color: colors.text },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 })

@@ -5,9 +5,9 @@ import {
   StyleSheet,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAuth } from '@/lib/auth'
 import {
+  Screen,
   useTheme,
   Text,
   Button,
@@ -20,7 +20,7 @@ export default function ProfileScreen() {
   const { colors, space, radius } = useTheme()
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+    <Screen edges={['top']}>
       <ScrollView contentContainerStyle={[styles.container, { padding: space[4], gap: space[4] }]}>
         <View style={styles.header}>
           <Text variant="heading">Profile & Settings</Text>
@@ -114,7 +114,7 @@ export default function ProfileScreen() {
           </Text>
         </Pressable>
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   )
 }
 

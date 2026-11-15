@@ -1,35 +1,37 @@
 import { useRouter } from 'expo-router'
-import { StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { colors, radius, spacing, type } from '@/theme'
+import { StyleSheet, View } from 'react-native'
+import { useTheme, Text, Screen, EmptyState } from '@orida/ui'
 
 export default function RiderJobsScreen() {
   const router = useRouter()
+  const { colors, space } = useTheme()
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={type.heading}>Active & Past Jobs</Text>
+    <Screen edges={['top']} backgroundColor={colors.surface}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <Text variant="heading" color={colors.text}>Active & Past Jobs</Text>
       </View>
       <View style={styles.center}>
-        <Text style={styles.title}>No active jobs right now</Text>
-        <Text style={styles.desc}>
-          Turn on Online status on the Home tab to receive requests nearby in Kumasi.
-        </Text>
+        <EmptyState
+          title="No active jobs"
+          description="Turn on Online mode on the Home tab to accept dispatch requests nearby in Kumasi."
+          actionLabel="View Broadcasts"
+          onAction={() => router.push('/(tabs)')}
+        />
       </View>
-    </SafeAreaView>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
   header: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.sm },
-  title: { fontSize: 18, fontWeight: '700', color: colors.text },
-  desc: { fontSize: 14, color: colors.textMuted, textAlign: 'center', lineHeight: 20 },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 16,
+  },
 })

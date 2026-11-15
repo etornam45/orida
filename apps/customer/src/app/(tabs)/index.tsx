@@ -6,11 +6,11 @@ import {
   StyleSheet,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { MapCanvas } from '@/components/map-canvas'
 import { useAuth } from '@/lib/auth'
 import { useDraftOrderStore } from '@/lib/draft-store'
 import {
+  Screen,
   useTheme,
   Text,
   Button,
@@ -58,7 +58,7 @@ export default function CustomerHomeScreen() {
 
   const startNewOrder = () => {
     resetDraft()
-    router.push('/order/new/pickup')
+    router.push('/order/new')
   }
 
   const resumeActiveOrder = () => {
@@ -69,7 +69,7 @@ export default function CustomerHomeScreen() {
   const firstName = session?.user?.fullName?.split(' ')[0] || 'Kwame'
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+    <Screen edges={['top']} backgroundColor={colors.surface}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View>
@@ -184,7 +184,7 @@ export default function CustomerHomeScreen() {
           </Pressable>
         </View>
       </View>
-    </SafeAreaView>
+    </Screen>
   )
 }
 

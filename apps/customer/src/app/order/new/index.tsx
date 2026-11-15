@@ -9,9 +9,9 @@ import {
   StyleSheet,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { useDraftOrderStore } from '@/lib/draft-store'
 import {
+  Screen,
   useTheme,
   Text,
   Button,
@@ -75,7 +75,7 @@ export default function NewOrderDetailsScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top', 'bottom']}>
+    <Screen edges={['top', 'bottom']} backgroundColor={colors.surface}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -240,7 +240,7 @@ export default function NewOrderDetailsScreen() {
           />
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </Screen>
   )
 }
 

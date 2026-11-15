@@ -13,6 +13,8 @@ import { StarIcon as StarLinear } from '@solar-icons/react-native/linear/star'
 import { ClockCircleIcon as ClockLinear } from '@solar-icons/react-native/linear/clock-circle'
 import { RoutingIcon as RoutingLinear } from '@solar-icons/react-native/linear/routing'
 import { CardReceiveIcon as CardLinear } from '@solar-icons/react-native/linear/card-receive'
+import { ArrowLeftIcon as ArrowLeftLinear } from '@solar-icons/react-native/linear/arrow-left'
+import { CloseCircleIcon as CloseLinear } from '@solar-icons/react-native/linear/close-circle'
 
 // Bold icons (Active / Filled)
 import { Home2Icon as HomeBold } from '@solar-icons/react-native/bold/home-2'
@@ -27,6 +29,8 @@ import { StarIcon as StarBold } from '@solar-icons/react-native/bold/star'
 import { ClockCircleIcon as ClockBold } from '@solar-icons/react-native/bold/clock-circle'
 import { RoutingIcon as RoutingBold } from '@solar-icons/react-native/bold/routing'
 import { CardReceiveIcon as CardBold } from '@solar-icons/react-native/bold/card-receive'
+import { ArrowLeftIcon as ArrowLeftBold } from '@solar-icons/react-native/bold/arrow-left'
+import { CloseCircleIcon as CloseBold } from '@solar-icons/react-native/bold/close-circle'
 
 export type IconName =
   | 'home'
@@ -34,6 +38,7 @@ export type IconName =
   | 'profile'
   | 'wallet'
   | 'map'
+  | 'mapPin'
   | 'bell'
   | 'box'
   | 'phone'
@@ -41,6 +46,8 @@ export type IconName =
   | 'clock'
   | 'routing'
   | 'card'
+  | 'arrowLeft'
+  | 'close'
 
 export interface IconProps {
   name: IconName
@@ -61,6 +68,7 @@ const REGISTRY: Record<
   profile: { linear: UserLinear, bold: UserBold },
   wallet: { linear: WalletLinear, bold: WalletBold },
   map: { linear: MapLinear, bold: MapBold },
+  mapPin: { linear: MapLinear, bold: MapBold },
   bell: { linear: BellLinear, bold: BellBold },
   box: { linear: BoxLinear, bold: BoxBold },
   phone: { linear: PhoneLinear, bold: PhoneBold },
@@ -68,6 +76,8 @@ const REGISTRY: Record<
   clock: { linear: ClockLinear, bold: ClockBold },
   routing: { linear: RoutingLinear, bold: RoutingBold },
   card: { linear: CardLinear, bold: CardBold },
+  arrowLeft: { linear: ArrowLeftLinear, bold: ArrowLeftBold },
+  close: { linear: CloseLinear, bold: CloseBold },
 }
 
 export function SolarIcon({ name, size = 24, color = '#0F172A', active = false }: IconProps) {

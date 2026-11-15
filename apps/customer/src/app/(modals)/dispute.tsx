@@ -1,16 +1,19 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
-import { Button } from '@/components/button'
-import { TextField } from '@/components/text-field'
-import { errorMessage } from '@/lib/api'
-import { useAuth } from '@/lib/auth'
-import { colors, radius, spacing, type } from '@/theme'
+import { Alert, Pressable, StyleSheet, View } from 'react-native'
+import {
+  useTheme,
+  Text,
+  Button,
+  Field,
+  Screen,
+  SolarIcon,
+} from '@orida/ui'
 
 export default function DisputeModal() {
   const router = useRouter()
   const { orderId } = useLocalSearchParams<{ orderId: string }>()
-  const { client } = useAuth()
+  const { colors, space, radius } = useTheme()
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -29,45 +32,56 @@ export default function DisputeModal() {
   }
 
   return (
-    <View style={styles.overlay}>
-      <View style={styles.modal}>
-        <Text style={type.heading}>Report an Issue</Text>
-        <Text style={styles.desc}>
-          Having trouble with this delivery? Describe what happened and support will investigate immediately.
+    <Screen edges={['top', 'bottom']} backgroundColor={colors.surface}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
+          <SolarIcon name="close" size={20} color={colors.text} />
+        </Pressable>
+        <Text variant="heading" color={colors.text}>Report an Issue</Text>
+      </View>
+
+      <View style={[styles.body, { padding: space[4], gap: space[4] }]}>
+        <Text variant="body" color={colors.textMuted}>
+          Having trouble with this delivery? Describe what happened and our Kumasi support team will step in.
         </Text>
 
-        <TextField
+        <Field
           label="What went wrong?"
           value={reason}
           onChangeText={setReason}
-          placeholder="e.g. Rider asked for extra cash / damaged item / rider unreachable"
+          placeholder="e.g. Rider asked for extra cash / package damaged / rider unreachable"
           multiline
           numberOfLines={4}
+          style={{ minHeight: 100 }}
         />
 
-        <Button title="Submit Report" onPress={handleSubmitDispute} loading={submitting} />
-        <Pressable onPress={() => router.back()} style={styles.cancelLink}>
-          <Text style={styles.cancelText}>Cancel</Text>
-        </Pressable>
+        <View style={{ gap: space[3], marginTop: space[4] }}>
+          <Button
+            title="Submit Report"
+            variant="danger"
+            size="lg"
+            onPress={handleSubmitDispute}
+            loading={submitting}
+          />
+          <Pressable onPress={() => router.back()} style={styles.cancelLink}>
+            <Text variant="button" color={colors.textMuted}>Cancel</Text>
+          </Pressable>
+        </View>
       </View>
-    </View>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    padding: spacing.xl,
+  header: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  modal: {
-    backgroundColor: colors.surface,
-    padding: spacing.xl,
-    borderRadius: radius.lg,
-    gap: spacing.md,
-  },
-  desc: { fontSize: 13, color: colors.textMuted, lineHeight: 18 },
-  cancelLink: { alignSelf: 'center', padding: spacing.xs },
-  cancelText: { color: colors.textMuted, fontSize: 14, fontWeight: '600' },
+  backBtn: { padding: 4 },
+  body: { flex: 1 },
+  cancelLink: { alignItems: 'center', paddingVertical: 10 },
 })

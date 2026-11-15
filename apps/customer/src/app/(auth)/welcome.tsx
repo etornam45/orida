@@ -8,7 +8,6 @@ import {
   StyleSheet,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAuth } from '@/lib/auth'
 import { errorMessage } from '@/lib/api'
 import {
@@ -17,6 +16,7 @@ import {
   Button,
   PhoneField,
   Banner,
+  Screen,
 } from '@orida/ui'
 
 export default function WelcomeScreen() {
@@ -54,7 +54,7 @@ export default function WelcomeScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+    <Screen edges={['top', 'bottom']} backgroundColor={colors.bg}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -114,7 +114,7 @@ export default function WelcomeScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </Screen>
   )
 }
 

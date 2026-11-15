@@ -1,42 +1,37 @@
-import { StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import { colors, radius, spacing, type } from '@/theme'
+import { StyleSheet, View } from 'react-native'
+import { useTheme, Text, Screen } from '@orida/ui'
 
 export default function RiderEarningsScreen() {
+  const { colors, space, radius } = useTheme()
+
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={type.heading}>Earnings</Text>
+    <Screen edges={['top']} backgroundColor={colors.surface}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <Text variant="heading" color={colors.text}>Earnings</Text>
       </View>
-      <View style={styles.container}>
-        <View style={styles.card}>
-          <Text style={type.label}>Today's Total</Text>
-          <Text style={styles.amount}>GH₵ 145.00</Text>
-          <Text style={type.small}>6 completed trips in Greater Kumasi</Text>
+      <View style={[styles.container, { padding: space[4], gap: space[4] }]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, padding: space[6] }]}>
+          <Text variant="body" color={colors.textMuted}>Today's Earnings</Text>
+          <Text variant="priceXl" color={colors.money} style={{ marginVertical: space[1] }}>
+            GH₵ 145.00
+          </Text>
+          <Text variant="small" color={colors.textMuted}>6 completed trips in Greater Kumasi</Text>
         </View>
       </View>
-    </SafeAreaView>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
   header: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
-  container: { padding: spacing.lg, gap: spacing.md },
+  container: { flex: 1 },
   card: {
-    backgroundColor: colors.surface,
-    padding: spacing.xl,
-    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: 4,
   },
-  amount: { fontSize: 32, fontWeight: '800', color: colors.primary },
 })

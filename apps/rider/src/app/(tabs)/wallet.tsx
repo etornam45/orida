@@ -4,12 +4,16 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRiderStore } from '@/lib/rider-store'
-import { colors, radius, spacing, type } from '@/theme'
+import {
+  useTheme,
+  Text,
+  Button,
+  Screen,
+  Banner,
+} from '@orida/ui'
 
 interface LedgerEntry {
   id: string
@@ -20,74 +24,73 @@ interface LedgerEntry {
 }
 
 const MOCK_LEDGER: LedgerEntry[] = [
-  { id: '1', title: 'Fee: Order K7F2Q', amountPesewas: -200, createdAt: 'Today, 2:15 PM', type: 'fee' },
-  { id: '2', title: 'Admin Cash Top-up', amountPesewas: 1000, createdAt: 'Today, 11:30 AM', type: 'topup' },
+  { id: '1', title: 'Commission: Order K7F2Q', amountPesewas: -200, createdAt: 'Today, 2:15 PM', type: 'fee' },
+  { id: '2', title: 'Admin MoMo Top-up', amountPesewas: 1000, createdAt: 'Today, 11:30 AM', type: 'topup' },
   { id: '3', title: 'Fee reversed: Order J8B1C', amountPesewas: 200, createdAt: 'Yesterday', type: 'reversed' },
 ]
 
 export default function RiderWalletScreen() {
   const router = useRouter()
   const wallet = useRiderStore((s) => s.wallet)
+  const { colors, space, radius } = useTheme()
   const isNegative = wallet.balancePesewas < 0
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={type.heading}>Wallet</Text>
+    <Screen edges={['top']} backgroundColor={colors.surface}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <Text variant="heading" color={colors.text}>Wallet</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={[styles.container, { padding: space[4], gap: space[4] }]}>
         {/* Balance Card */}
-        <View style={styles.balanceCard}>
-          <Text style={styles.balanceLabel}>Current Balance</Text>
+        <View style={[styles.balanceCard, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
+          <Text variant="body" color={colors.textMuted}>Current Balance</Text>
           <Text
-            style={[
-              styles.balanceAmount,
-              isNegative && styles.balanceNegative,
-            ]}
+            variant="priceXl"
+            color={isNegative ? colors.danger : colors.money}
+            style={{ marginVertical: space[1] }}
           >
             GH₵ {(wallet.balancePesewas / 100).toFixed(2)}
           </Text>
-          <Text style={styles.availableText}>
-            Available GH₵ {(wallet.availablePesewas / 100).toFixed(2)} (limit{' '}
+          <Text variant="small" color={colors.textMuted}>
+            Available GH₵ {(wallet.availablePesewas / 100).toFixed(2)} (Credit limit GH₵{' '}
             {(wallet.creditLimitPesewas / 100).toFixed(0)})
           </Text>
-          <Pressable
-            style={styles.topupBtn}
-            onPress={() =>
-              Alert.alert('Top Up', 'Contact Kumasi Admin Hub for cash top-up or select MoMo option.')
-            }
-          >
-            <Text style={styles.topupBtnText}>Top up</Text>
-          </Pressable>
+          <View style={{ marginTop: space[3], width: '100%' }}>
+            <Button
+              title="Top up Balance"
+              variant="primary"
+              size="md"
+              onPress={() =>
+                Alert.alert('Top Up', 'Contact Kumasi Admin Hub for cash top-up or select Mobile Money.')
+              }
+            />
+          </View>
         </View>
 
         {/* Warning if balance is negative */}
         {isNegative && (
-          <View style={styles.oweNotice}>
-            <Text style={styles.oweText}>
-              ⚠ You owe GH₵ {Math.abs(wallet.balancePesewas / 100).toFixed(2)}. Pay by Tuesday.
-            </Text>
-          </View>
+          <Banner
+            tone="danger"
+            message={`You owe GH₵ ${Math.abs(wallet.balancePesewas / 100).toFixed(2)}. Pay by Tuesday to stay online.`}
+          />
         )}
 
         {/* History */}
-        <View style={styles.section}>
-          <Text style={type.label}>Transaction History</Text>
-          <View style={styles.ledgerList}>
+        <View style={{ gap: space[2], marginTop: space[2] }}>
+          <Text variant="headline" color={colors.text}>Transaction History</Text>
+          <View style={[styles.ledgerList, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.md }]}>
             {MOCK_LEDGER.map((item) => {
               const isPositive = item.amountPesewas > 0
               return (
-                <View key={item.id} style={styles.ledgerRow}>
+                <View key={item.id} style={[styles.ledgerRow, { borderBottomColor: colors.border }]}>
                   <View style={styles.rowInfo}>
-                    <Text style={styles.rowTitle}>{item.title}</Text>
-                    <Text style={styles.rowDate}>{item.createdAt}</Text>
+                    <Text variant="body" color={colors.text} style={{ fontWeight: '600' }}>{item.title}</Text>
+                    <Text variant="small" color={colors.textMuted}>{item.createdAt}</Text>
                   </View>
                   <Text
-                    style={[
-                      styles.rowAmount,
-                      isPositive ? styles.amountPositive : styles.amountNegative,
-                    ]}
+                    variant="headline"
+                    color={isPositive ? colors.success : colors.text}
                   >
                     {isPositive ? '+' : ''}GH₵ {(item.amountPesewas / 100).toFixed(2)}
                   </Text>
@@ -97,69 +100,32 @@ export default function RiderWalletScreen() {
           </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
   header: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
-  container: { padding: spacing.lg, gap: spacing.md },
+  container: { flexGrow: 1 },
   balanceCard: {
-    backgroundColor: colors.surface,
-    padding: spacing.xl,
-    borderRadius: radius.lg,
+    padding: 20,
     borderWidth: 1,
-    borderColor: colors.border,
     alignItems: 'center',
-    gap: spacing.xs,
   },
-  balanceLabel: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
-  balanceAmount: { fontSize: 34, fontWeight: '800', color: colors.text },
-  balanceNegative: { color: colors.danger },
-  availableText: { fontSize: 13, color: colors.textMuted },
-  topupBtn: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.xxl,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    marginTop: spacing.md,
-  },
-  topupBtnText: { color: colors.primaryText, fontWeight: '700', fontSize: 15 },
-  oweNotice: {
-    backgroundColor: '#FEE2E2',
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-  },
-  oweText: { color: colors.danger, fontWeight: '700', fontSize: 13, textAlign: 'center' },
-  section: { gap: spacing.xs, marginTop: spacing.sm },
   ledgerList: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
     overflow: 'hidden',
   },
   ledgerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: spacing.md,
+    padding: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
   },
   rowInfo: { gap: 2 },
-  rowTitle: { fontSize: 14, fontWeight: '600', color: colors.text },
-  rowDate: { fontSize: 12, color: colors.textMuted },
-  rowAmount: { fontSize: 15, fontWeight: '700' },
-  amountPositive: { color: colors.primary },
-  amountNegative: { color: colors.text },
 })

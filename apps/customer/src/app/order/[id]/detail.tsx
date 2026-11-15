@@ -5,17 +5,24 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAuth } from '@/lib/auth'
-import { colors, radius, spacing, type } from '@/theme'
+import {
+  useTheme,
+  Text,
+  Screen,
+  StatusPill,
+  RouteSummary,
+  SolarIcon,
+  Button,
+} from '@orida/ui'
 
 export default function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const { client } = useAuth()
+  const { colors, space, radius } = useTheme()
   const [order, setOrder] = useState<any>(null)
   const [loading, setLoading] = useState(true)
 
@@ -34,84 +41,90 @@ export default function OrderDetailScreen() {
 
   if (loading || !order) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.primary} />
-      </View>
+      <Screen edges={['top', 'bottom']} backgroundColor={colors.bg}>
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.brand} />
+        </View>
+      </Screen>
     )
   }
 
+  const priceGhs = ((order.finalPrice || order.proposedPrice || 0) / 100).toFixed(2)
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backText}>← Back</Text>
+    <Screen edges={['top']} backgroundColor={colors.surface}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
+          <SolarIcon name="arrowLeft" size={20} color={colors.text} />
         </Pressable>
-        <Text style={type.heading}>Order #{order.id.slice(-6).toUpperCase()}</Text>
+        <Text variant="heading" color={colors.text}>
+          Order #{order.id.slice(-6).toUpperCase()}
+        </Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.card}>
+      <ScrollView contentContainerStyle={[styles.container, { padding: space[4], gap: space[4] }]}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
           <View style={styles.statusRow}>
-            <Text style={styles.label}>Status</Text>
-            <Text style={styles.statusValue}>{order.status.toUpperCase()}</Text>
+            <Text variant="body" color={colors.textMuted}>Status</Text>
+            <StatusPill
+              tone={
+                order.status === 'delivered'
+                  ? 'success'
+                  : order.status === 'cancelled'
+                    ? 'danger'
+                    : 'neutral'
+              }
+              label={order.status.toUpperCase()}
+            />
           </View>
           <View style={styles.statusRow}>
-            <Text style={styles.label}>Price</Text>
-            <Text style={styles.priceValue}>
-              GH₵ {((order.finalPrice || order.proposedPrice || 0) / 100).toFixed(2)}
+            <Text variant="body" color={colors.textMuted}>Agreed Price</Text>
+            <Text variant="headline" color={colors.money}>
+              GH₵ {priceGhs}
             </Text>
           </View>
         </View>
 
-        <View style={styles.card}>
-          <Text style={type.label}>Trip Locations</Text>
-          <View style={styles.pointRow}>
-            <Text style={styles.dotPickup}>●</Text>
-            <Text style={styles.pointText}>{order.pickup?.text}</Text>
-          </View>
-          <View style={styles.pointRow}>
-            <Text style={styles.dotDropoff}>■</Text>
-            <Text style={styles.pointText}>{order.dropoff?.text}</Text>
-          </View>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg }]}>
+          <Text variant="headline" color={colors.text} style={{ marginBottom: space[2] }}>Route</Text>
+          <RouteSummary
+            pickupText={order.pickup?.text || 'Pickup Location'}
+            dropoffText={order.dropoff?.text || 'Drop-off Location'}
+            distanceKm={order.distanceMeters ? order.distanceMeters / 1000 : undefined}
+          />
         </View>
 
-        <View style={styles.card}>
-          <Text style={type.label}>Receiver</Text>
-          <Text style={styles.infoText}>{order.receiverName} ({order.receiverPhone})</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.lg, gap: space[2] }]}>
+          <Text variant="headline" color={colors.text}>Receiver Details</Text>
+          <Text variant="body" color={colors.text}>
+            {order.receiverName || 'Receiver'} ({order.receiverPhone || 'No phone'})
+          </Text>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  header: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  backBtn: { marginBottom: spacing.xs },
-  backText: { color: colors.primary, fontSize: 15, fontWeight: '600' },
-  container: { padding: spacing.lg, gap: spacing.md },
-  card: {
-    backgroundColor: colors.surface,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.sm,
-  },
-  statusRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  label: { fontSize: 14, color: colors.textMuted },
-  statusValue: { fontSize: 14, fontWeight: '700', color: colors.text },
-  priceValue: { fontSize: 16, fontWeight: '800', color: colors.text },
-  pointRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 4 },
-  dotPickup: { color: colors.primary, fontSize: 16 },
-  dotDropoff: { color: colors.danger, fontSize: 16 },
-  pointText: { fontSize: 14, color: colors.text, flex: 1 },
-  infoText: { fontSize: 15, color: colors.text, fontWeight: '600', marginTop: 4 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  header: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  backBtn: { padding: 4 },
+  container: { flexGrow: 1 },
+  card: {
+    padding: 16,
+    borderWidth: 1,
+    gap: 12,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
 })

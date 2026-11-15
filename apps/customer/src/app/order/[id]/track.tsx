@@ -8,10 +8,10 @@ import {
   StyleSheet,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { MapCanvas } from '@/components/map-canvas'
 import { useAuth } from '@/lib/auth'
 import {
+  Screen,
   useTheme,
   Text,
   Button,
@@ -88,8 +88,8 @@ export default function TrackOrderScreen() {
         <MapCanvas style={styles.map} />
       </View>
 
-      {/* Floating Buttons over the map */}
-      <SafeAreaView style={styles.floatingHeader} edges={['top']}>
+      {/* Floating Buttons over the map with extended top safearea */}
+      <Screen edges={['top']} style={styles.floatingHeader} contentStyle={styles.floatingRow}>
         <Pressable
           style={[styles.floatingCircle, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={() => router.replace('/(tabs)')}
@@ -109,7 +109,7 @@ export default function TrackOrderScreen() {
             ⚠ Report
           </Text>
         </Pressable>
-      </SafeAreaView>
+      </Screen>
 
       {/* Draggable Info Sheet */}
       <View
@@ -196,10 +196,15 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
+    backgroundColor: 'transparent',
+    pointerEvents: 'box-none',
+  },
+  floatingRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingTop: 8,
+    pointerEvents: 'box-none',
   },
   floatingCircle: {
     width: 44,

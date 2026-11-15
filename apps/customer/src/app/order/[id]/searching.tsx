@@ -9,10 +9,10 @@ import {
   StyleSheet,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { errorMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import {
+  Screen,
   useTheme,
   Text,
   Button,
@@ -137,7 +137,7 @@ export default function SearchingScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+    <Screen edges={['top']} backgroundColor={colors.surface}>
       {/* ScreenHeader with countdown to search_expires_at */}
       <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <View>
@@ -298,7 +298,7 @@ export default function SearchingScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </Screen>
   )
 }
 

@@ -7,11 +7,11 @@ import {
   StyleSheet,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { errorMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { useDraftOrderStore } from '@/lib/draft-store'
 import {
+  Screen,
   useTheme,
   Text,
   Button,
@@ -114,7 +114,7 @@ export default function NewOrderPriceScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top', 'bottom']}>
+    <Screen edges={['top', 'bottom']} backgroundColor={colors.surface}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
@@ -186,7 +186,7 @@ export default function NewOrderPriceScreen() {
           />
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </Screen>
   )
 }
 

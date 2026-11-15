@@ -1,6 +1,7 @@
 export * from './theme'
 export * from './primitives/Text'
 export * from './primitives/Layout'
+export * from './primitives/Screen'
 export * from './actions/Button'
 export * from './inputs/Field'
 export * from './inputs/PriceStepper'

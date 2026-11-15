@@ -1,10 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
-import { Button } from '@/components/button'
+import { Alert, Pressable, StyleSheet, View } from 'react-native'
 import { errorMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { colors, radius, spacing, type } from '@/theme'
+import {
+  useTheme,
+  Text,
+  Button,
+  Screen,
+  SolarIcon,
+} from '@orida/ui'
 
 const REASONS = [
   'Waited too long for a rider',
@@ -17,6 +22,7 @@ export default function CancelModal() {
   const router = useRouter()
   const { orderId } = useLocalSearchParams<{ orderId: string }>()
   const { client } = useAuth()
+  const { colors, space, radius } = useTheme()
   const [selectedReason, setSelectedReason] = useState(REASONS[0])
   const [cancelling, setCancelling] = useState(false)
 
@@ -30,7 +36,7 @@ export default function CancelModal() {
         Alert.alert('Cancel failed', errorMessage(res, 'Could not cancel order.'))
         return
       }
-      router.replace('/(tabs)/home')
+      router.replace('/(tabs)')
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Could not cancel order.')
     } finally {
@@ -39,69 +45,98 @@ export default function CancelModal() {
   }
 
   return (
-    <View style={styles.overlay}>
-      <View style={styles.modal}>
-        <Text style={type.heading}>Cancel Order</Text>
-        <Text style={styles.rulesText}>
-          No cancellation fee applies if cancelled before rider arrival. Excessive cancellations may incur account penalties.
+    <Screen edges={['top', 'bottom']} backgroundColor={colors.surface}>
+      <View style={[styles.header, { borderBottomColor: colors.border }]}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={8}>
+          <SolarIcon name="close" size={20} color={colors.text} />
+        </Pressable>
+        <Text variant="heading" color={colors.text}>Cancel Order</Text>
+      </View>
+
+      <View style={[styles.body, { padding: space[4], gap: space[4] }]}>
+        <Text variant="body" color={colors.textMuted}>
+          No cancellation fee applies if cancelled before the rider arrives.
         </Text>
 
-        <Text style={type.label}>Reason for cancellation</Text>
-        <View style={styles.reasonsList}>
-          {REASONS.map((r) => (
-            <Pressable
-              key={r}
-              style={[
-                styles.reasonRow,
-                selectedReason === r && styles.reasonSelected,
-              ]}
-              onPress={() => setSelectedReason(r)}
-            >
-              <Text style={styles.reasonRadio}>{selectedReason === r ? '◉' : '○'}</Text>
-              <Text style={styles.reasonText}>{r}</Text>
-            </Pressable>
-          ))}
+        <Text variant="headline" color={colors.text}>Reason for cancellation</Text>
+        <View style={{ gap: space[2] }}>
+          {REASONS.map((reason) => {
+            const isSelected = selectedReason === reason
+            return (
+              <Pressable
+                key={reason}
+                style={[
+                  styles.reasonItem,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: isSelected ? colors.brand : colors.border,
+                    borderRadius: radius.md,
+                  },
+                  isSelected && { borderWidth: 2 },
+                ]}
+                onPress={() => setSelectedReason(reason)}
+              >
+                <View
+                  style={[
+                    styles.radio,
+                    {
+                      borderColor: isSelected ? colors.brand : colors.border,
+                      backgroundColor: isSelected ? colors.brand : 'transparent',
+                    },
+                  ]}
+                />
+                <Text
+                  variant="body"
+                  color={isSelected ? colors.text : colors.textMuted}
+                  style={{ flex: 1 }}
+                >
+                  {reason}
+                </Text>
+              </Pressable>
+            )
+          })}
         </View>
 
-        <Button
-          title="Confirm Cancellation"
-          onPress={handleConfirmCancel}
-          loading={cancelling}
-        />
-        <Pressable onPress={() => router.back()} style={styles.backLink}>
-          <Text style={styles.backLinkText}>Keep Order Active</Text>
-        </Pressable>
+        <View style={{ gap: space[3], marginTop: space[4] }}>
+          <Button
+            title="Confirm Cancellation"
+            variant="danger"
+            size="lg"
+            onPress={handleConfirmCancel}
+            loading={cancelling}
+          />
+          <Pressable onPress={() => router.back()} style={styles.keepBtn}>
+            <Text variant="button" color={colors.textMuted}>Keep Order</Text>
+          </Pressable>
+        </View>
       </View>
-    </View>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  modal: {
-    backgroundColor: colors.surface,
-    padding: spacing.xl,
-    borderRadius: radius.lg,
-    gap: spacing.md,
-  },
-  rulesText: { fontSize: 13, color: colors.textMuted, lineHeight: 18 },
-  reasonsList: { gap: spacing.xs, marginVertical: spacing.xs },
-  reasonRow: {
+  header: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
-    gap: spacing.sm,
+    gap: 12,
   },
-  reasonSelected: { backgroundColor: colors.primarySoft },
-  reasonRadio: { fontSize: 16, color: colors.primary },
-  reasonText: { fontSize: 14, color: colors.text, flex: 1 },
-  backLink: { alignSelf: 'center', padding: spacing.xs },
-  backLinkText: { color: colors.primary, fontSize: 14, fontWeight: '700' },
+  backBtn: { padding: 4 },
+  body: { flex: 1 },
+  reasonItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    borderWidth: 1,
+    gap: 12,
+  },
+  radio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+  },
+  keepBtn: { alignItems: 'center', paddingVertical: 10 },
 })

@@ -6,12 +6,16 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAuth } from '@/lib/auth'
-import { colors, radius, spacing, type } from '@/theme'
+import {
+  Screen,
+  useTheme,
+  Text,
+  StatusPill,
+  EmptyState,
+} from '@orida/ui'
 
 interface OrderItem {
   id: string
@@ -29,6 +33,8 @@ export default function OrdersScreen() {
   const [orders, setOrders] = useState<OrderItem[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
+
+  const { colors, space, radius } = useTheme()
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -52,134 +58,115 @@ export default function OrdersScreen() {
   }
 
   const renderItem = ({ item }: { item: OrderItem }) => {
-    const isCompleted = item.status === 'delivered' || item.status === 'completed'
+    const isCompleted = item.status === 'delivered'
+    const isCancelled = item.status === 'cancelled'
+    const priceGhs = item.finalPrice ? (item.finalPrice / 100).toFixed(2) : '--'
+
     return (
       <Pressable
-        style={styles.orderCard}
+        style={[
+          styles.orderCard,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+            borderRadius: radius.lg,
+            padding: space[4],
+            gap: space[2],
+          },
+        ]}
         onPress={() => router.push(`/order/${item.id}`)}
       >
         <View style={styles.cardHeader}>
-          <Text style={styles.orderDate}>
-            {new Date(item.createdAt).toLocaleDateString()}
+          <Text variant="small" color={colors.textMuted}>
+            {new Date(item.createdAt).toLocaleDateString('en-GB', {
+              day: 'numeric',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
           </Text>
-          <View
-            style={[
-              styles.statusPill,
-              isCompleted ? styles.statusSuccess : styles.statusNeutral,
-            ]}
-          >
-            <Text
-              style={
-                isCompleted ? styles.statusSuccessText : styles.statusNeutralText
-              }
-            >
-              {item.status.toUpperCase()}
-            </Text>
-          </View>
+          <StatusPill
+            tone={isCompleted ? 'success' : isCancelled ? 'danger' : 'neutral'}
+            label={item.status.toUpperCase()}
+          />
         </View>
 
         <View style={styles.routeContainer}>
-          <Text style={styles.pointText} numberOfLines={1}>
+          <Text variant="body" color={colors.text} numberOfLines={1}>
             ● {item.pickup?.text || 'Pickup'}
           </Text>
-          <Text style={styles.pointText} numberOfLines={1}>
+          <Text variant="body" color={colors.text} numberOfLines={1}>
             ■ {item.dropoff?.text || 'Drop-off'}
           </Text>
         </View>
 
-        <View style={styles.cardFooter}>
-          <Text style={styles.priceText}>
-            {item.finalPrice ? `GH₵ ${(item.finalPrice / 100).toFixed(2)}` : 'Negotiating'}
+        <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
+          <Text variant="headline" color={colors.money}>
+            GH₵ {priceGhs}
           </Text>
-          <Text style={styles.viewDetail}>Details →</Text>
+          <Text variant="button" color={colors.brand}>
+            Details →
+          </Text>
         </View>
       </Pressable>
     )
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={type.heading}>Order History</Text>
+    <Screen edges={['top']} backgroundColor={colors.surface}>
+      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <Text variant="heading" color={colors.text}>Order History</Text>
       </View>
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.brand} />
         </View>
       ) : orders.length === 0 ? (
         <View style={styles.center}>
-          <Text style={styles.emptyTitle}>No orders yet</Text>
-          <Text style={styles.emptyDesc}>When you send a package, your deliveries will appear here.</Text>
+          <EmptyState
+            title="No orders yet"
+            description="When you send a package across Kumasi, your deliveries will appear here."
+            actionLabel="Send a package"
+            onAction={() => router.push('/order/new')}
+          />
         </View>
       ) : (
         <FlatList
           data={orders}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={{ padding: space[4], gap: space[3] }}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.brand]} />
           }
         />
       )}
-    </SafeAreaView>
+    </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
   header: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.xl,
-    gap: spacing.sm,
+    padding: 24,
   },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  emptyDesc: {
-    fontSize: 14,
-    color: colors.textMuted,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  list: { padding: spacing.lg, gap: spacing.md },
   orderCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.lg,
     borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.sm,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  orderDate: { fontSize: 13, color: colors.textMuted },
-  statusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-  },
-  statusSuccess: { backgroundColor: colors.primarySoft },
-  statusSuccessText: { color: colors.primary, fontWeight: '700', fontSize: 11 },
-  statusNeutral: { backgroundColor: colors.surfaceMuted },
-  statusNeutralText: { color: colors.textMuted, fontWeight: '700', fontSize: 11 },
   routeContainer: { gap: 4, marginVertical: 4 },
-  pointText: { fontSize: 14, color: colors.text, fontWeight: '500' },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -187,8 +174,5 @@ const styles = StyleSheet.create({
     marginTop: 6,
     paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
   },
-  priceText: { fontSize: 15, fontWeight: '700', color: colors.text },
-  viewDetail: { fontSize: 13, fontWeight: '600', color: colors.primary },
 })
