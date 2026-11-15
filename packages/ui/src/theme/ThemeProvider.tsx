@@ -34,7 +34,7 @@ export function ThemeProvider({ children, preference = 'system' }: ThemeProvider
   const hostProps = useMemo(
     () => ({
       colorScheme: isDark ? ('dark' as const) : ('light' as const),
-      seedColor: palette.indigo600,
+      seedColor: palette.brand400,
     }),
     [isDark],
   )
@@ -68,7 +68,7 @@ export function useTheme(): ThemeContextValue {
       radius,
       type,
       shadow,
-      hostProps: { colorScheme: 'light', seedColor: palette.indigo600 },
+      hostProps: { colorScheme: 'light', seedColor: palette.brand400 },
     }
   }
   return ctx

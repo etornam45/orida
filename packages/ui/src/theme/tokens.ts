@@ -4,14 +4,17 @@
  */
 
 export const palette = {
-  // Harmattan Indigo (Brand & Identity)
-  indigo50: '#EEF2FF',
-  indigo100: '#E0E7FF',
-  indigo200: '#C7D2FE',
-  indigo500: '#4F46E5',
-  indigo600: '#4338CA',
-  indigo700: '#3730A3',
-  indigo900: '#1E1B4B',
+  // Orida Blue Brand (#54A6FF)
+  brand50: '#F0F7FF',
+  brand100: '#E0F0FE',
+  brand200: '#BAE0FD',
+  brand300: '#7DC4FC',
+  brand400: '#54A6FF',
+  brand500: '#2687F5',
+  brand600: '#1568D9',
+  brand700: '#1152AE',
+  brand800: '#13468E',
+  brand900: '#153C73',
 
   // Kente Gold (Money & Prices only)
   gold50: '#FEFCE8',

@@ -55,9 +55,9 @@ export const lightColors: ColorTheme = {
   textSubtle: palette.slate400,
   textInverse: palette.white,
 
-  brand: palette.indigo600,
-  brandMuted: palette.indigo100,
-  brandText: palette.indigo700,
+  brand: palette.brand400, // #54A6FF
+  brandMuted: palette.brand100,
+  brandText: palette.brand700,
 
   money: palette.gold400,
   moneyMuted: palette.gold100,
@@ -79,7 +79,7 @@ export const lightColors: ColorTheme = {
 
   tabBg: palette.white,
   tabBorder: palette.slate200,
-  tabActive: palette.indigo600,
+  tabActive: palette.brand400,
   tabInactive: palette.slate400,
 
   disabledBg: palette.slate100,
@@ -98,9 +98,9 @@ export const darkColors: ColorTheme = {
   textSubtle: palette.slate500,
   textInverse: palette.slate900,
 
-  brand: palette.indigo500,
-  brandMuted: 'rgba(79, 70, 229, 0.2)',
-  brandText: palette.indigo200,
+  brand: palette.brand400, // #54A6FF
+  brandMuted: 'rgba(84, 166, 255, 0.2)',
+  brandText: palette.brand200,
 
   money: palette.gold400,
   moneyMuted: 'rgba(250, 204, 21, 0.15)',
@@ -122,7 +122,7 @@ export const darkColors: ColorTheme = {
 
   tabBg: palette.slate900,
   tabBorder: palette.slate800,
-  tabActive: palette.indigo500,
+  tabActive: palette.brand400,
   tabInactive: palette.slate500,
 
   disabledBg: palette.slate900,

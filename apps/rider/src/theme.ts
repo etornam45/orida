@@ -5,13 +5,13 @@ export const colors = {
   text: '#151A17',
   textMuted: '#68706B',
   border: '#DDDED7',
-  primary: '#155C42',
+  primary: '#54A6FF',
   primaryText: '#FFFFFF',
-  primarySoft: '#E2F0E8',
+  primarySoft: '#EBF4FF',
   accent: '#F4B740',
   danger: '#B42318',
   dangerSoft: '#FDECEA',
-  mapPin: '#155C42',
+  mapPin: '#54A6FF',
 } as const
 
 export const spacing = {

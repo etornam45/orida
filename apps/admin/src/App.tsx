@@ -91,7 +91,7 @@ export default function App() {
             padding: 10,
             borderRadius: 6,
             textAlign: 'left',
-            background: activeTab === 'riders' ? '#155C42' : 'transparent',
+            background: activeTab === 'riders' ? '#54A6FF' : 'transparent',
             color: '#FFF',
             border: 'none',
           }}
@@ -104,7 +104,7 @@ export default function App() {
             padding: 10,
             borderRadius: 6,
             textAlign: 'left',
-            background: activeTab === 'wallets' ? '#155C42' : 'transparent',
+            background: activeTab === 'wallets' ? '#54A6FF' : 'transparent',
             color: '#FFF',
             border: 'none',
           }}
@@ -117,7 +117,7 @@ export default function App() {
             padding: 10,
             borderRadius: 6,
             textAlign: 'left',
-            background: activeTab === 'orders' ? '#155C42' : 'transparent',
+            background: activeTab === 'orders' ? '#54A6FF' : 'transparent',
             color: '#FFF',
             border: 'none',
           }}
@@ -199,7 +199,7 @@ export default function App() {
                     <td style={{ padding: 12 }}>
                       <button
                         onClick={() => setSelectedWalletRider(r)}
-                        style={{ padding: '6px 12px', borderRadius: 4, background: '#155C42', color: '#FFF', border: 'none' }}
+                        style={{ padding: '6px 12px', borderRadius: 4, background: '#54A6FF', color: '#FFF', border: 'none' }}
                       >
                         Cash Top-up
                       </button>
@@ -220,7 +220,7 @@ export default function App() {
                 style={{
                   padding: '10px 18px',
                   borderRadius: 6,
-                  background: '#155C42',
+                  background: '#54A6FF',
                   color: '#FFF',
                   fontWeight: 700,
                   border: 'none',
@@ -292,7 +292,7 @@ export default function App() {
           {selectedRider.status !== 'approved' && (
             <button
               onClick={() => handleApproveRider(selectedRider.id)}
-              style={{ padding: 12, background: '#155C42', color: '#FFF', borderRadius: 6, border: 'none', fontWeight: 700 }}
+              style={{ padding: 12, background: '#54A6FF', color: '#FFF', borderRadius: 6, border: 'none', fontWeight: 700 }}
             >
               Approve Rider
             </button>
@@ -343,7 +343,7 @@ export default function App() {
             </label>
             <button
               type="submit"
-              style={{ padding: 12, background: '#155C42', color: '#FFF', borderRadius: 6, border: 'none', fontWeight: 700 }}
+              style={{ padding: 12, background: '#54A6FF', color: '#FFF', borderRadius: 6, border: 'none', fontWeight: 700 }}
             >
               Submit Top-up
             </button>
