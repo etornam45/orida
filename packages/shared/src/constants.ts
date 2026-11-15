@@ -16,6 +16,21 @@ export const SEARCH_WIDEN_DELAY_MS = 45 * 1000
 export const MIN_TOPUP_PESEWAS = 500
 export const MAX_TOPUP_PESEWAS = 20_000
 
+export const KUMASI_CENTER = { lat: 6.6885, lng: -1.6244 } as const
+export const SERVICE_AREA_RADIUS_M = 30_000
+export const QUOTE_MIN_DISTANCE_M = 50
+export const QUOTE_MAX_DISTANCE_M = 30_000
+
+export const PLACES_SEARCH_MIN_CHARS = 2
+export const PLACES_SEARCH_DEFAULT_LIMIT = 10
+export const PLACES_SEARCH_MAX_LIMIT = 20
+export const PLACES_NEARBY_RADIUS_M = 2_000
+export const PLACES_NEARBY_MAX_RADIUS_M = 20_000
+export const PLACES_REVERSE_RADIUS_M = 150
+export const PLACES_REVERSE_MAX_RADIUS_M = 500
+
+export const SAVED_PLACES_MAX = 20
+
 export interface FeeTier {
   uptoM: number | null
   fee: number
