@@ -1,95 +1,117 @@
 import { useRouter } from 'expo-router'
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAuth } from '@/lib/auth'
-import { colors, radius, spacing, type } from '@/theme'
+import {
+  useTheme,
+  Text,
+  Button,
+  SolarIcon,
+} from '@orida/ui'
 
 export default function ProfileScreen() {
   const router = useRouter()
   const { session, signOut } = useAuth()
-
-  const handleSignOut = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: () => void signOut() },
-    ])
-  }
+  const { colors, space, radius } = useTheme()
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.container}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top']}>
+      <ScrollView contentContainerStyle={[styles.container, { padding: space[4], gap: space[4] }]}>
         <View style={styles.header}>
-          <Text style={type.heading}>Profile</Text>
+          <Text variant="heading">Profile & Settings</Text>
         </View>
 
-        <View style={styles.profileCard}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(session?.user?.fullName || 'User')[0].toUpperCase()}
+        {/* User Card */}
+        <View
+          style={[
+            styles.profileCard,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: radius.lg,
+              padding: space[4],
+            },
+          ]}
+        >
+          <View style={[styles.avatar, { backgroundColor: colors.brandMuted, borderRadius: radius.full }]}>
+            <Text variant="title" color={colors.brandText}>
+              {(session?.user?.fullName || 'Kwame')[0].toUpperCase()}
             </Text>
           </View>
-          <View style={styles.profileInfo}>
-            <Text style={styles.name}>{session?.user?.fullName || 'Customer'}</Text>
-            <Text style={styles.phone}>{session?.user?.phone || ''}</Text>
+          <View style={{ gap: 2 }}>
+            <Text variant="headline">{session?.user?.fullName || 'Kwame Mensah'}</Text>
+            <Text variant="small" color={colors.textMuted}>{session?.user?.phone || '+233 24 123 4567'}</Text>
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={type.label}>Settings</Text>
-          <View style={styles.menuGroup}>
+        {/* Settings Group */}
+        <View style={{ gap: space[2] }}>
+          <Text variant="caption" color={colors.textMuted}>PREFERENCES</Text>
+          <View
+            style={[
+              styles.menuGroup,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderRadius: radius.lg,
+              },
+            ]}
+          >
             <Pressable
-              style={styles.menuRow}
+              style={[styles.menuRow, { borderBottomColor: colors.border }]}
               onPress={() => router.push('/profile/places')}
             >
-              <Text style={styles.menuLabel}>Saved Places</Text>
-              <Text style={styles.menuChevron}>›</Text>
+              <View style={styles.menuLeft}>
+                <SolarIcon name="map" size={20} color={colors.text} />
+                <Text variant="body">Saved Places</Text>
+              </View>
+              <Text variant="body" color={colors.textMuted}>›</Text>
             </Pressable>
+
             <Pressable
-              style={styles.menuRow}
-              onPress={() => router.push('/profile/language')}
-            >
-              <Text style={styles.menuLabel}>Language (English / Twi)</Text>
-              <Text style={styles.menuChevron}>›</Text>
-            </Pressable>
-            <Pressable
-              style={styles.menuRow}
+              style={[styles.menuRow, { borderBottomColor: colors.border }]}
               onPress={() => router.push('/profile/notifications')}
             >
-              <Text style={styles.menuLabel}>Notifications</Text>
-              <Text style={styles.menuChevron}>›</Text>
+              <View style={styles.menuLeft}>
+                <SolarIcon name="bell" size={20} color={colors.text} />
+                <Text variant="body">Notifications</Text>
+              </View>
+              <Text variant="body" color={colors.textMuted}>›</Text>
             </Pressable>
-          </View>
-        </View>
 
-        <View style={styles.section}>
-          <Text style={type.label}>Support & Legal</Text>
-          <View style={styles.menuGroup}>
             <Pressable
               style={styles.menuRow}
               onPress={() => router.push('/profile/help')}
             >
-              <Text style={styles.menuLabel}>Help & Support</Text>
-              <Text style={styles.menuChevron}>›</Text>
-            </Pressable>
-            <Pressable
-              style={styles.menuRow}
-              onPress={() => router.push('/profile/legal')}
-            >
-              <Text style={styles.menuLabel}>Terms & Privacy</Text>
-              <Text style={styles.menuChevron}>›</Text>
-            </Pressable>
-            <Pressable
-              style={styles.menuRow}
-              onPress={() => router.push('/profile/delete-account')}
-            >
-              <Text style={[styles.menuLabel, styles.dangerText]}>Delete Account</Text>
-              <Text style={styles.menuChevron}>›</Text>
+              <View style={styles.menuLeft}>
+                <SolarIcon name="phone" size={20} color={colors.text} />
+                <Text variant="body">Help & Support</Text>
+              </View>
+              <Text variant="body" color={colors.textMuted}>›</Text>
             </Pressable>
           </View>
         </View>
 
-        <Pressable style={styles.signOutBtn} onPress={handleSignOut}>
-          <Text style={styles.signOutText}>Sign Out</Text>
+        {/* Account Actions */}
+        <Button
+          title="Sign Out"
+          variant="secondary"
+          size="lg"
+          onPress={() => void signOut()}
+        />
+
+        <Pressable
+          onPress={() => router.push('/profile/delete-account')}
+          style={{ alignSelf: 'center', marginTop: space[2] }}
+        >
+          <Text variant="small" color={colors.danger} style={{ fontWeight: '600' }}>
+            Delete Account
+          </Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -97,60 +119,35 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  container: { padding: spacing.lg, gap: spacing.xl },
-  header: { marginBottom: spacing.xs },
+  safe: { flex: 1 },
+  container: { flexGrow: 1 },
+  header: { marginBottom: 4 },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
-    padding: spacing.lg,
-    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.md,
+    gap: 16,
   },
   avatar: {
     width: 56,
     height: 56,
-    borderRadius: radius.pill,
-    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: {
-    color: colors.primaryText,
-    fontSize: 24,
-    fontWeight: '800',
-  },
-  profileInfo: { gap: 2 },
-  name: { fontSize: 18, fontWeight: '700', color: colors.text },
-  phone: { fontSize: 14, color: colors.textMuted },
-  section: { gap: spacing.xs },
   menuGroup: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
     overflow: 'hidden',
   },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: spacing.lg,
+    padding: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
   },
-  menuLabel: { fontSize: 15, fontWeight: '500', color: colors.text },
-  menuChevron: { fontSize: 20, color: colors.textMuted },
-  dangerText: { color: colors.danger },
-  signOutBtn: {
-    backgroundColor: colors.surfaceMuted,
-    padding: spacing.md,
-    borderRadius: radius.md,
+  menuLeft: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing.md,
+    gap: 12,
   },
-  signOutText: { color: colors.danger, fontWeight: '700', fontSize: 15 },
 })

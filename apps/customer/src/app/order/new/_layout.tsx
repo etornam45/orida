@@ -1,33 +1,18 @@
-import { Stack, useRouter } from 'expo-router'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { colors, spacing } from '@/theme'
+import { Stack } from 'expo-router'
+import { useTheme } from '@orida/ui'
 
 export default function NewOrderLayout() {
-  const router = useRouter()
+  const { colors } = useTheme()
 
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.surface },
-        headerTintColor: colors.text,
-        headerTitleStyle: { fontWeight: '700' },
-        headerShadowVisible: false,
-        headerLeft: () => (
-          <Pressable onPress={() => router.back()} style={styles.backButton}>
-            <Text style={styles.backText}>← Back</Text>
-          </Pressable>
-        ),
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Stack.Screen name="pickup" options={{ title: 'Pickup Location' }} />
-      <Stack.Screen name="dropoff" options={{ title: 'Drop-off Location' }} />
-      <Stack.Screen name="package" options={{ title: 'Package Details' }} />
-      <Stack.Screen name="price" options={{ title: 'Review & Price' }} />
+      <Stack.Screen name="index" />
+      <Stack.Screen name="price" />
     </Stack>
   )
 }
-
-const styles = StyleSheet.create({
-  backButton: { paddingRight: spacing.md, paddingVertical: spacing.xs },
-  backText: { color: colors.primary, fontSize: 16, fontWeight: '600' },
-})

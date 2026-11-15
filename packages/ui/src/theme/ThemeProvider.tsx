@@ -1,5 +1,13 @@
 import React, { createContext, useContext, useMemo } from 'react'
 import { useColorScheme } from 'react-native'
+import {
+  useFonts,
+  Outfit_400Regular,
+  Outfit_500Medium,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+  Outfit_800ExtraBold,
+} from '@expo-google-fonts/outfit'
 import { darkColors, lightColors, type ColorTheme } from './themes'
 import { palette, radius, shadow, space, type } from './tokens'
 
@@ -13,6 +21,7 @@ interface ThemeContextValue {
   radius: typeof radius
   type: typeof type
   shadow: typeof shadow
+  fontsLoaded: boolean
   hostProps: {
     colorScheme: 'light' | 'dark'
     seedColor: string
@@ -27,6 +36,14 @@ export interface ThemeProviderProps {
 }
 
 export function ThemeProvider({ children, preference = 'system' }: ThemeProviderProps) {
+  const [fontsLoaded] = useFonts({
+    Outfit_400Regular,
+    Outfit_500Medium,
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    Outfit_800ExtraBold,
+  })
+
   const systemScheme = useColorScheme()
   const isDark = preference === 'system' ? systemScheme === 'dark' : preference === 'dark'
   const colors = isDark ? darkColors : lightColors
@@ -48,9 +65,10 @@ export function ThemeProvider({ children, preference = 'system' }: ThemeProvider
       radius,
       type,
       shadow,
+      fontsLoaded,
       hostProps,
     }),
-    [colors, isDark, preference, hostProps],
+    [colors, isDark, preference, fontsLoaded, hostProps],
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
@@ -59,7 +77,6 @@ export function ThemeProvider({ children, preference = 'system' }: ThemeProvider
 export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext)
   if (!ctx) {
-    // Default fallback if rendered without provider (e.g. testing)
     return {
       colors: lightColors,
       isDark: false,
@@ -68,6 +85,7 @@ export function useTheme(): ThemeContextValue {
       radius,
       type,
       shadow,
+      fontsLoaded: true,
       hostProps: { colorScheme: 'light', seedColor: palette.brand400 },
     }
   }

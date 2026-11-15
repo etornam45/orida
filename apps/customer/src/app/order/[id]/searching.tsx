@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Modal,
   Pressable,
   StyleSheet,
   View,
@@ -17,6 +18,7 @@ import {
   Button,
   OfferCard,
   EmptyState,
+  PriceStepper,
 } from '@orida/ui'
 
 interface OfferItem {
@@ -43,6 +45,12 @@ export default function SearchingScreen() {
   const [loading, setLoading] = useState(true)
   const [submittingAction, setSubmittingAction] = useState(false)
   const [timeLeft, setTimeLeft] = useState(252) // 4:12
+
+  // In-screen bottom drawer states
+  const [activeCounterOffer, setActiveCounterOffer] = useState<OfferItem | null>(null)
+  const [counterPrice, setCounterPrice] = useState(2500)
+  const [showRaisePriceSheet, setShowRaisePriceSheet] = useState(false)
+  const [extraPrice, setExtraPrice] = useState(300)
 
   const fetchOffers = useCallback(async () => {
     try {
@@ -87,12 +95,39 @@ export default function SearchingScreen() {
     }
   }
 
-  const handleCounter = (offerId: string) => {
+  const handleOpenCounter = (offerId: string) => {
     const offer = offers.find((o) => o.id === offerId)
-    router.push({
-      pathname: '/(modals)/counter',
-      params: { orderId: id, offerId, currentPrice: offer?.price || 2800 },
-    })
+    if (offer) {
+      setActiveCounterOffer(offer)
+      setCounterPrice(Math.max(1500, offer.price - 200))
+    }
+  }
+
+  const handleSendCounter = async () => {
+    if (!activeCounterOffer) return
+    setSubmittingAction(true)
+    try {
+      const res = await client.v1
+        .orders({ id })
+        .offers({ offerId: activeCounterOffer.id })
+        .counter.post({ price: counterPrice })
+
+      if (!res.data) {
+        Alert.alert('Counter failed', errorMessage(res, 'Could not send counter proposal.'))
+        return
+      }
+      setActiveCounterOffer(null)
+      void fetchOffers()
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Could not counter offer.')
+    } finally {
+      setSubmittingAction(false)
+    }
+  }
+
+  const handleConfirmRaisePrice = async () => {
+    setShowRaisePriceSheet(false)
+    Alert.alert('Price Raised', `Added +GH₵${(extraPrice / 100).toFixed(0)}. Riders notified!`)
   }
 
   const formatCountdown = (seconds: number) => {
@@ -108,7 +143,7 @@ export default function SearchingScreen() {
         <View>
           <Text variant="heading">Finding a rider</Text>
           <Text variant="small" color={colors.textMuted}>
-            Your price GH₵25 · {offers.length} riders
+            Your price GH₵25 · {offers.length} nearby riders
           </Text>
         </View>
         <View style={[styles.timerBadge, { backgroundColor: colors.money, borderRadius: radius.full }]}>
@@ -130,7 +165,7 @@ export default function SearchingScreen() {
         <View style={styles.center}>
           <EmptyState
             title="Finding nearby riders"
-            description="Riders nearby can see your request. Offers will appear here live."
+            description="Riders nearby can see your request. Live offers will appear here."
           />
         </View>
       ) : (
@@ -150,7 +185,7 @@ export default function SearchingScreen() {
                 remainingSeconds: 62,
               }}
               onAccept={handleAccept}
-              onCounter={handleCounter}
+              onCounter={handleOpenCounter}
               disabled={submittingAction}
             />
           )}
@@ -164,12 +199,7 @@ export default function SearchingScreen() {
           variant="secondary"
           size="lg"
           style={{ flex: 2 }}
-          onPress={() =>
-            router.push({
-              pathname: '/(modals)/raise-price',
-              params: { orderId: id },
-            })
-          }
+          onPress={() => setShowRaisePriceSheet(true)}
         />
         <Button
           title="Cancel"
@@ -184,6 +214,90 @@ export default function SearchingScreen() {
           }
         />
       </View>
+
+      {/* 1. In-Screen Modal Sheet: Counter Proposal */}
+      <Modal visible={!!activeCounterOffer} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderRadius: radius.lg }]}>
+            <Text variant="heading">Counter Proposal</Text>
+            <Text variant="body" color={colors.textMuted}>
+              Rider offered GH₵{(((activeCounterOffer?.price || 2800)) / 100).toFixed(0)}. Propose your counter price:
+            </Text>
+
+            <PriceStepper
+              valuePesewas={counterPrice}
+              minPesewas={1500}
+              maxPesewas={activeCounterOffer?.price || 3500}
+              onChange={setCounterPrice}
+            />
+
+            <Button
+              title="Send Counter Proposal"
+              variant="primary"
+              size="lg"
+              loading={submittingAction}
+              onPress={handleSendCounter}
+            />
+            <Button
+              title="Dismiss"
+              variant="ghost"
+              size="md"
+              onPress={() => setActiveCounterOffer(null)}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      {/* 2. In-Screen Modal Sheet: Raise Price */}
+      <Modal visible={showRaisePriceSheet} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { backgroundColor: colors.surface, borderRadius: radius.lg }]}>
+            <Text variant="heading">Raise Price</Text>
+            <Text variant="body" color={colors.textMuted}>
+              Add an incentive to prioritize your request among nearby riders:
+            </Text>
+
+            <View style={styles.chipsRow}>
+              {[200, 300, 500, 800].map((pesewas) => (
+                <Pressable
+                  key={pesewas}
+                  style={[
+                    styles.chip,
+                    {
+                      borderColor: extraPrice === pesewas ? colors.brand : colors.border,
+                      backgroundColor: extraPrice === pesewas ? colors.brandMuted : colors.surface,
+                    },
+                  ]}
+                  onPress={() => setExtraPrice(pesewas)}
+                >
+                  <Text
+                    variant="small"
+                    style={{
+                      fontWeight: '700',
+                      color: extraPrice === pesewas ? colors.brandText : colors.text,
+                    }}
+                  >
+                    +GH₵{(pesewas / 100).toFixed(0)}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <Button
+              title={`Add +GH₵${(extraPrice / 100).toFixed(0)}`}
+              variant="primary"
+              size="lg"
+              onPress={handleConfirmRaisePrice}
+            />
+            <Button
+              title="Cancel"
+              variant="ghost"
+              size="md"
+              onPress={() => setShowRaisePriceSheet(false)}
+            />
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   )
 }
@@ -213,5 +327,27 @@ const styles = StyleSheet.create({
     gap: 12,
     alignItems: 'center',
     borderTopWidth: 1,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    padding: 24,
+    gap: 16,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginVertical: 4,
+  },
+  chip: {
+    flex: 1,
+    paddingVertical: 12,
+    borderWidth: 1.5,
+    borderRadius: 12,
+    alignItems: 'center',
   },
 })

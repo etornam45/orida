@@ -23,7 +23,7 @@ import {
 export default function NewOrderPriceScreen() {
   const router = useRouter()
   const { client } = useAuth()
-  const { colors, space } = useTheme()
+  const { colors, space, radius } = useTheme()
 
   const pickup = useDraftOrderStore((s) => s.pickup)
   const dropoff = useDraftOrderStore((s) => s.dropoff)
@@ -114,14 +114,25 @@ export default function NewOrderPriceScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['bottom']}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top', 'bottom']}>
+      {/* Header */}
+      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
+        <Pressable onPress={() => router.back()} style={styles.backBtn}>
+          <Text variant="button" color={colors.brand}>← Edit Details</Text>
+        </Pressable>
+        <Text variant="headline">Price & Confirm</Text>
+        <View style={{ width: 80 }} />
+      </View>
+
       <ScrollView contentContainerStyle={[styles.container, { padding: space[4], gap: space[4] }]}>
-        {/* Step dots */}
-        <View style={styles.stepIndicator}>
-          <View style={[styles.stepDot, { backgroundColor: colors.border }]} />
-          <View style={[styles.stepDot, { backgroundColor: colors.border }]} />
-          <View style={[styles.stepDot, { backgroundColor: colors.border }]} />
-          <View style={[styles.stepDot, styles.stepActive, { backgroundColor: colors.brand }]} />
+        {/* Minimal 2-Step Progress Header */}
+        <View style={styles.progressRow}>
+          <View style={[styles.progressPill, { backgroundColor: colors.surfaceMuted }]}>
+            <Text variant="caption" color={colors.textMuted}>1. Route & Details</Text>
+          </View>
+          <View style={[styles.progressPill, styles.progressActive, { backgroundColor: colors.brand }]}>
+            <Text variant="caption" color={colors.textInverse}>2. Price & Confirm</Text>
+          </View>
         </View>
 
         {/* Route Summary */}
@@ -131,8 +142,8 @@ export default function NewOrderPriceScreen() {
           dropoffText={dropoff?.text || 'Drop-off'}
           dropoffLandmark={dropoff?.landmark}
           distanceKm={quote ? quote.distanceM / 1000 : 6.2}
-          onEditPickup={() => router.push('/order/new/pickup')}
-          onEditDropoff={() => router.push('/order/new/dropoff')}
+          onEditPickup={() => router.back()}
+          onEditDropoff={() => router.back()}
         />
 
         {loadingQuote ? (
@@ -144,7 +155,7 @@ export default function NewOrderPriceScreen() {
           </View>
         ) : (
           <View style={{ alignItems: 'center', gap: space[3], marginVertical: space[2] }}>
-            {/* Price Stepper with gold block */}
+            {/* Price Stepper with gold block centerpiece */}
             <PriceStepper
               valuePesewas={currentPrice}
               minPesewas={minPrice}
@@ -157,7 +168,7 @@ export default function NewOrderPriceScreen() {
             </Text>
 
             <Text variant="body" color={colors.textMuted} align="center" style={{ maxWidth: 280 }}>
-              Riders nearby will see your price and can offer.
+              Riders nearby will see your proposed price and can counter or accept.
             </Text>
           </View>
         )}
@@ -181,10 +192,27 @@ export default function NewOrderPriceScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  backBtn: { width: 100 },
   container: { flexGrow: 1, justifyContent: 'space-between' },
-  stepIndicator: { flexDirection: 'row', gap: 6, marginBottom: 4 },
-  stepDot: { width: 10, height: 10, borderRadius: 5 },
-  stepActive: { width: 24 },
+  progressRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  progressPill: {
+    flex: 1,
+    paddingVertical: 6,
+    alignItems: 'center',
+    borderRadius: 999,
+  },
+  progressActive: {},
   loadingBox: { alignItems: 'center', padding: 24, gap: 8 },
   footer: { marginTop: 'auto', paddingTop: 16 },
 })

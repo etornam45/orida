@@ -7,14 +7,19 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { TextField } from '@/components/text-field'
 import { errorMessage } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { colors, radius, spacing, type } from '@/theme'
+import {
+  useTheme,
+  Text,
+  Button,
+  Field,
+  Banner,
+  SolarIcon,
+} from '@orida/ui'
 
 type JobStatus = 'confirmed' | 'in_transit' | 'delivered' | 'completed' | 'cancelled'
 
@@ -22,6 +27,8 @@ export default function ActiveJobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()
   const { client } = useAuth()
+  const { colors, space, radius } = useTheme()
+
   const [order, setOrder] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [deliveryCode, setDeliveryCode] = useState('')
@@ -47,7 +54,6 @@ export default function ActiveJobScreen() {
     setUpdating(true)
     try {
       if (status === 'confirmed') {
-        // Mark picked up
         const res = await client.v1.orders({ id }).pickup.post()
         if (!res.data) {
           Alert.alert('Pickup error', errorMessage(res, 'Could not mark picked up.'))
@@ -55,9 +61,8 @@ export default function ActiveJobScreen() {
         }
         await fetchJob()
       } else if (status === 'in_transit') {
-        // Mark delivered with OTP code
-        if (!deliveryCode || deliveryCode.length !== 4 && deliveryCode.length !== 6) {
-          Alert.alert('Delivery code required', 'Please ask the receiver for the delivery code.')
+        if (!deliveryCode || (deliveryCode.length !== 4 && deliveryCode.length !== 6)) {
+          Alert.alert('Delivery code required', 'Ask receiver for the delivery code.')
           setUpdating(false)
           return
         }
@@ -68,7 +73,7 @@ export default function ActiveJobScreen() {
           Alert.alert('Delivery error', errorMessage(res, 'Incorrect delivery code.'))
           return
         }
-        Alert.alert('Delivery Completed!', 'Agreed amount has been credited and fee deducted from your wallet.')
+        Alert.alert('Delivery Complete!', 'Agreed cash collected. Fee deducted from wallet.')
         router.replace('/(tabs)/jobs')
       }
     } catch (err: any) {
@@ -78,14 +83,14 @@ export default function ActiveJobScreen() {
     }
   }
 
-  const callCustomer = (phone: string) => {
+  const callContact = (phone: string) => {
     if (phone) void Linking.openURL(`tel:${phone}`)
   }
 
   if (loading || !order) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color={colors.brand} />
       </View>
     )
   }
@@ -94,174 +99,155 @@ export default function ActiveJobScreen() {
   const isInTransit = order.status === 'in_transit'
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Text style={styles.backText}>← Back</Text>
+          <Text variant="button" color={colors.brand}>← Job #{order.id.slice(-5).toUpperCase()}</Text>
         </Pressable>
-        <View style={styles.headerBadge}>
-          <Text style={styles.headerBadgeText}>
-            {isConfirmed ? 'On the way to pickup' : 'In transit to drop-off'}
+        <View style={[styles.statusBadge, { backgroundColor: colors.brandMuted, borderRadius: radius.full }]}>
+          <Text variant="caption" color={colors.brandText} style={{ fontWeight: '800' }}>
+            {isConfirmed ? 'On the way' : 'In transit'}
           </Text>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.container}>
-        {/* Money block, gold */}
-        <View style={styles.goldBlock}>
-          <Text style={styles.goldPrice}>
-            GH₵ {((order.agreedPrice || 2500) / 100).toFixed(0)}
+      <ScrollView contentContainerStyle={[styles.container, { padding: space[4], gap: space[4] }]}>
+        {/* Money block, gold centerpiece */}
+        <View style={[styles.goldBlock, { backgroundColor: colors.money, borderRadius: radius.lg }]}>
+          <Text variant="priceXl" style={{ color: colors.moneyText }}>
+            GH₵{(((order.agreedPrice || 2500)) / 100).toFixed(0)}
           </Text>
-          <Text style={styles.goldSub}>Customer pays you on delivery</Text>
+          <Text variant="caption" style={{ color: colors.moneyText, fontWeight: '700' }}>
+            Customer pays you in cash / MoMo
+          </Text>
         </View>
 
         {/* Pickup Leg */}
-        <View style={[styles.legCard, isConfirmed && styles.activeLeg]}>
-          <Text style={type.label}>PICKUP</Text>
-          <Text style={styles.legAddress}>{order.pickup?.text}</Text>
-          <View style={styles.warningBox}>
-            <Text style={styles.warningText}>
-              ⚠ Call customer to confirm exact spot before departure
-            </Text>
-          </View>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.surface,
+              borderColor: isConfirmed ? colors.brand : colors.border,
+              borderWidth: isConfirmed ? 2 : 1,
+              borderRadius: radius.lg,
+              padding: space[4],
+              gap: space[2],
+            },
+          ]}
+        >
+          <Text variant="caption" color={colors.brand}>PICKUP</Text>
+          <Text variant="headline">{order.pickup?.text}</Text>
+          <Banner
+            tone="warning"
+            message="Call customer to confirm exact spot before arrival."
+          />
           <View style={styles.btnRow}>
-            <Pressable
-              style={styles.callBtn}
-              onPress={() => callCustomer(order.customerPhone || '0240000000')}
-            >
-              <Text style={styles.callText}>📞 Call Customer</Text>
-            </Pressable>
-            <Pressable
-              style={styles.actionBtn}
-              onPress={() => Alert.alert('Exact pin set', 'Location updated.')}
-            >
-              <Text style={styles.actionBtnText}>Set exact pin</Text>
-            </Pressable>
+            <Button
+              title="📞 Call Customer"
+              variant="secondary"
+              size="md"
+              onPress={() => callContact(order.customerPhone || '0240000000')}
+              style={{ flex: 1 }}
+            />
+            <Button
+              title="Set Exact Pin"
+              variant="ghost"
+              size="md"
+              onPress={() => Alert.alert('Exact pin set', 'Location updated for customer.')}
+              style={{ flex: 1 }}
+            />
           </View>
         </View>
 
         {/* Drop-off Leg */}
-        <View style={[styles.legCard, isInTransit && styles.activeLeg]}>
-          <Text style={type.label}>DROP-OFF</Text>
-          <Text style={styles.legAddress}>{order.dropoff?.text}</Text>
-          <Text style={styles.receiverInfo}>
+        <View
+          style={[
+            styles.card,
+            {
+              backgroundColor: colors.surface,
+              borderColor: isInTransit ? colors.brand : colors.border,
+              borderWidth: isInTransit ? 2 : 1,
+              borderRadius: radius.lg,
+              padding: space[4],
+              gap: space[2],
+            },
+          ]}
+        >
+          <Text variant="caption" color={colors.danger}>DROP-OFF</Text>
+          <Text variant="headline">{order.dropoff?.text}</Text>
+          <Text variant="body" color={colors.textMuted}>
             Receiver: {order.receiverName || 'Ama'} · {order.receiverPhone || ''}
           </Text>
-          <Pressable
-            style={styles.callBtn}
-            onPress={() => callCustomer(order.receiverPhone || '')}
-          >
-            <Text style={styles.callText}>📞 Call Receiver</Text>
-          </Pressable>
+          <Button
+            title="📞 Call Receiver"
+            variant="secondary"
+            size="md"
+            onPress={() => callContact(order.receiverPhone || '')}
+          />
         </View>
 
-        {/* Code Input when at dropoff */}
+        {/* Delivery Code Verification */}
         {isInTransit && (
-          <View style={styles.codeSection}>
-            <TextField
-              label="Enter Receiver Delivery Code"
+          <View style={{ gap: space[2] }}>
+            <Field
+              label="Receiver 4-Digit Delivery Code"
               value={deliveryCode}
               onChangeText={setDeliveryCode}
-              placeholder="4-digit or 6-digit code"
+              placeholder="e.g. 4829"
               keyboardType="number-pad"
               maxLength={6}
             />
           </View>
         )}
 
-        {/* Main CTA */}
-        <Pressable
-          style={styles.mainCta}
+        {/* Primary Dynamic Next CTA */}
+        <Button
+          title={
+            isConfirmed
+              ? 'Navigate to pickup ➜'
+              : 'Complete delivery ➜'
+          }
+          variant="primary"
+          size="lg"
+          loading={updating}
           onPress={handleNextStep}
-          disabled={updating}
-        >
-          {updating ? (
-            <ActivityIndicator color={colors.primaryText} />
-          ) : (
-            <Text style={styles.mainCtaText}>
-              {isConfirmed
-                ? 'Navigate to pickup ➜'
-                : 'Complete delivery ➜'}
-            </Text>
-          )}
-        </Pressable>
+          style={{ marginTop: space[2], marginBottom: space[4] }}
+        />
       </ScrollView>
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
+  safe: { flex: 1 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
-  backBtn: { padding: spacing.xs },
-  backText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
-  headerBadge: {
-    backgroundColor: colors.primarySoft,
+  backBtn: { paddingVertical: 4 },
+  statusBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: radius.pill,
   },
-  headerBadgeText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
-  container: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
+  container: { flexGrow: 1 },
   goldBlock: {
-    backgroundColor: colors.accent,
-    padding: spacing.lg,
-    borderRadius: radius.md,
+    padding: 20,
     alignItems: 'center',
     gap: 4,
   },
-  goldPrice: { fontSize: 32, fontWeight: '800', color: '#3A2E00' },
-  goldSub: { fontSize: 13, fontWeight: '700', color: '#574500' },
-  legCard: {
-    backgroundColor: colors.surface,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.sm,
+  card: {
+    gap: 8,
   },
-  activeLeg: { borderColor: colors.primary, borderWidth: 2 },
-  legAddress: { fontSize: 15, fontWeight: '700', color: colors.text },
-  warningBox: { backgroundColor: '#FEF3C7', padding: spacing.sm, borderRadius: radius.sm },
-  warningText: { fontSize: 12, color: '#92400E', fontWeight: '600' },
-  btnRow: { flexDirection: 'row', gap: spacing.md },
-  callBtn: {
-    flex: 1,
-    height: 40,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
+  btnRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 4,
   },
-  callText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
-  actionBtn: {
-    flex: 1,
-    height: 40,
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionBtnText: { color: colors.text, fontWeight: '600', fontSize: 13 },
-  receiverInfo: { fontSize: 14, color: colors.textMuted },
-  codeSection: { marginTop: spacing.sm },
-  mainCta: {
-    height: 54,
-    borderRadius: radius.md,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.md,
-  },
-  mainCtaText: { color: colors.primaryText, fontSize: 16, fontWeight: '800' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 })
