@@ -2,7 +2,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ActivityIndicator,
+  Alert,
+  Dimensions,
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,10 +18,10 @@ import {
   useTheme,
   Text,
   Button,
-  CodeDisplay,
-  Banner,
-  StatusTimeline,
+  SolarIcon,
 } from '@orida/ui'
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window')
 
 interface OrderDetails {
   id: string
@@ -30,6 +33,7 @@ interface OrderDetails {
     fullName: string
     phone: string
     plateNumber?: string
+    vehicleModel?: string
     rating?: number
   }
   pickup: { text: string }
@@ -44,6 +48,8 @@ export default function TrackOrderScreen() {
 
   const [order, setOrder] = useState<OrderDetails | null>(null)
   const [loading, setLoading] = useState(true)
+  const [etaMinutes, setEtaMinutes] = useState(2)
+  const [shareModalOpen, setShareModalOpen] = useState(false)
 
   const fetchOrder = useCallback(async () => {
     try {
@@ -63,55 +69,78 @@ export default function TrackOrderScreen() {
 
   useEffect(() => {
     void fetchOrder()
-    const interval = setInterval(fetchOrder, 5000)
+    const interval = setInterval(fetchOrder, 4000)
     return () => clearInterval(interval)
   }, [fetchOrder])
 
   const callRider = () => {
-    if (order?.rider?.phone) {
-      void Linking.openURL(`tel:${order.rider.phone}`)
-    }
+    const phone = order?.rider?.phone || '0241234567'
+    void Linking.openURL(`tel:${phone}`)
   }
 
-  if (loading || !order) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={colors.brand} />
-      </View>
-    )
+  const callEmergency = () => {
+    Alert.alert('Emergency Assistance', 'Call Ghana Emergency Services (191 / 112)?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Call 191', style: 'destructive', onPress: () => void Linking.openURL('tel:191') },
+    ])
   }
+
+  const handleShareRide = () => {
+    setShareModalOpen(false)
+    Alert.alert('Link Copied', 'Your live errand tracking link has been copied to your clipboard.')
+  }
+
+  const priceCedis = order?.agreedPrice ? (order.agreedPrice / 100).toFixed(0) : '27'
+  const driverName = order?.rider?.fullName || 'Francis'
+  const carModel = order?.rider?.vehicleModel || 'Red Chevrolet Matiz'
+  const plateNumber = order?.rider?.plateNumber || 'AS585018'
+  const rating = order?.rider?.rating || 4.99
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      {/* Map: rider, pickup, drop-off */}
+    <View style={styles.root}>
+      {/* Live Map with Route & Rider Pin */}
       <View style={styles.mapContainer}>
         <MapCanvas style={styles.map} />
       </View>
 
-      {/* Floating Buttons over the map with extended top safearea */}
-      <Screen edges={['top']} style={styles.floatingHeader} contentStyle={styles.floatingRow}>
-        <Pressable
-          style={[styles.floatingCircle, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          onPress={() => router.replace('/(tabs)')}
-        >
-          <Text variant="button">←</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.reportPill, { backgroundColor: colors.surface, borderColor: colors.border, borderRadius: radius.full }]}
-          onPress={() =>
-            router.push({
-              pathname: '/(modals)/dispute',
-              params: { orderId: id },
-            })
-          }
-        >
-          <Text variant="small" color={colors.danger} style={{ fontWeight: '700' }}>
-            ⚠ Report
+      {/* Top Floating Alert Banner (inDrive style: Share your ride details with trusted ones) */}
+      <Screen edges={['top']} style={styles.topOverlay}>
+        <View style={styles.topNavRow}>
+          <Pressable
+            style={[styles.backCircle, shadow.card, { backgroundColor: colors.surface }]}
+            onPress={() => router.replace('/(tabs)')}
+          >
+            <SolarIcon name="arrowLeft" size={20} color={colors.text} />
+          </Pressable>
+
+          {/* Floating Blue Trust Pill */}
+          <Pressable
+            style={[styles.trustPill, shadow.card, { backgroundColor: colors.brand }]}
+            onPress={() => setShareModalOpen(true)}
+          >
+            <SolarIcon name="shield" size={18} color="#FFFFFF" />
+            <Text
+              variant="caption"
+              color="#FFFFFF"
+              numberOfLines={1}
+              style={{ flex: 1, fontWeight: '700', fontSize: 12 }}
+            >
+              Share your ride details with your trusted ones
+            </Text>
+            <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>›</Text>
+          </Pressable>
+        </View>
+
+        {/* Floating status pill over map: Driver sees your location */}
+        <View style={[styles.locationNoticePill, shadow.card, { backgroundColor: colors.surface }]}>
+          <SolarIcon name="target" size={16} color={colors.brand} />
+          <Text variant="caption" color={colors.text} style={{ fontWeight: '700', fontSize: 13 }}>
+            Driver sees your location
           </Text>
-        </Pressable>
+        </View>
       </Screen>
 
-      {/* Draggable Info Sheet */}
+      {/* inDrive Bottom Sheet */}
       <View
         style={[
           styles.bottomSheet,
@@ -120,124 +149,376 @@ export default function TrackOrderScreen() {
             backgroundColor: colors.surface,
             borderTopLeftRadius: radius.sheet,
             borderTopRightRadius: radius.sheet,
-            borderTopColor: colors.border,
           },
         ]}
       >
-        <View style={[styles.sheetHandle, { backgroundColor: colors.border }]} />
+        <View style={[styles.grabHandle, { backgroundColor: colors.border }]} />
 
-        <ScrollView contentContainerStyle={{ paddingHorizontal: space[4], paddingBottom: space[8], gap: space[3] }}>
-          <View style={{ gap: 2 }}>
-            <Text variant="title">
-              {order.status === 'confirmed' ? 'Rider on the way' : 'Package in transit'} · about 7min
-            </Text>
-            <Text variant="headline" color={colors.textMuted}>
-              (A) {order.rider?.fullName || 'Yaw M.'} · {order.rider?.plateNumber || 'GAR 1234-21'}
-            </Text>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheetScroll}>
+          {/* Header Row: Driver is arriving in ~2 min + Car Graphic */}
+          <View style={styles.driverHeaderRow}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="display" color={colors.text} style={{ fontSize: 22, fontWeight: '800' }}>
+                Driver is arriving in ~{etaMinutes} min
+              </Text>
+              <Text variant="body" color={colors.textMuted} style={{ fontSize: 15 }}>
+                {carModel}
+              </Text>
+              <View style={[styles.plateBadge, { backgroundColor: colors.surfaceMuted, borderRadius: radius.sm }]}>
+                <Text variant="headline" color={colors.text} style={{ fontSize: 14, letterSpacing: 1 }}>
+                  {plateNumber}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.carGraphicWrap}>
+              <Text style={{ fontSize: 44 }}>🚗</Text>
+            </View>
           </View>
 
-          <View style={styles.riderActionsRow}>
-            <Text variant="body" color={colors.textMuted}>
-              ★ {order.rider?.rating || 4.8}
-            </Text>
-            <Button
-              title="📞 Call"
-              variant="secondary"
-              size="sm"
-              onPress={callRider}
-            />
+          {/* 3 Circular Action Buttons (Francis, Contact Driver, Safety) */}
+          <View style={styles.actionsRow}>
+            {/* Driver Profile */}
+            <View style={styles.actionCol}>
+              <View style={[styles.avatarCircle, { backgroundColor: '#F1F5F9' }]}>
+                <Text style={{ fontSize: 24 }}>👨🏾‍💼</Text>
+                <View style={styles.starRatingBadge}>
+                  <Text style={{ fontSize: 10, color: '#EAB308' }}>★</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: colors.text }}>{rating}</Text>
+                </View>
+              </View>
+              <Text variant="headline" color={colors.text} style={{ fontSize: 13, marginTop: 4 }}>
+                {driverName}
+              </Text>
+            </View>
+
+            {/* Contact driver */}
+            <Pressable style={styles.actionCol} onPress={callRider}>
+              <View style={[styles.actionCircleBtn, { backgroundColor: '#E0F2FE' }]}>
+                <SolarIcon name="phone" size={24} color={colors.brand} />
+                <View style={styles.notifDot} />
+              </View>
+              <Text variant="headline" color={colors.text} style={{ fontSize: 13, marginTop: 4 }}>
+                Contact driver
+              </Text>
+            </Pressable>
+
+            {/* Safety */}
+            <Pressable style={styles.actionCol} onPress={() => setShareModalOpen(true)}>
+              <View style={[styles.actionCircleBtn, { backgroundColor: '#E0F2FE' }]}>
+                <SolarIcon name="shield" size={24} color={colors.brand} />
+                <View style={styles.notifDot} />
+              </View>
+              <Text variant="headline" color={colors.text} style={{ fontSize: 13, marginTop: 4 }}>
+                Safety
+              </Text>
+            </Pressable>
           </View>
 
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          {/* Pickup notes pill */}
+          <Pressable
+            style={[styles.notesPill, { backgroundColor: colors.surfaceMuted, borderRadius: radius.lg }]}
+            onPress={() => {}}
+          >
+            <SolarIcon name="chat" size={18} color={colors.text} />
+            <Text variant="headline" color={colors.text} style={{ flex: 1, fontSize: 14 }}>
+              Any pickup notes for driver?
+            </Text>
+            <Text style={{ color: colors.textMuted, fontSize: 16 }}>›</Text>
+          </Pressable>
 
-          {/* Delivery Code Display */}
-          <CodeDisplay
-            code={order.deliveryCode || '4829'}
-            label="Delivery code"
-          />
+          {/* Payment Section */}
+          <View style={styles.detailSection}>
+            <Text variant="caption" color={colors.textMuted} style={{ fontSize: 12 }}>
+              Payment
+            </Text>
+            <View style={styles.paymentRow}>
+              <Text style={{ fontSize: 18 }}>💵</Text>
+              <Text variant="display" color={colors.text} style={{ fontSize: 17, fontWeight: '800' }}>
+                GHS {priceCedis} Cash
+              </Text>
+            </View>
+          </View>
 
-          {/* Banner: agreed price */}
-          <Banner
-            tone="money"
-            message={`Agreed GH₵${((order.agreedPrice ?? 2800) / 100).toFixed(0)}: pay the rider cash or MoMo on delivery.`}
-          />
+          {/* Route Section */}
+          <View style={styles.detailSection}>
+            <Text variant="caption" color={colors.textMuted} style={{ fontSize: 12 }}>
+              Your current ride
+            </Text>
+            <View style={styles.routePoints}>
+              <View style={styles.pointLineRow}>
+                <Text style={{ fontSize: 14 }}>🚶</Text>
+                <Text variant="headline" color={colors.text} style={{ fontSize: 15, flex: 1 }}>
+                  {order?.pickup?.text || 'Kumasi (KNUST)'}
+                </Text>
+              </View>
+              <View style={styles.routeVerticalConnector} />
+              <View style={styles.pointLineRow}>
+                <Text style={{ fontSize: 14 }}>🏁</Text>
+                <Text variant="headline" color={colors.text} style={{ fontSize: 15, flex: 1 }}>
+                  {order?.dropoff?.text || 'Nevada Annex (Kumasi)'}
+                </Text>
+              </View>
+            </View>
+          </View>
 
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          {/* Share my ride Link Row */}
+          <Pressable style={styles.menuRow} onPress={() => setShareModalOpen(true)}>
+            <SolarIcon name="plane" size={20} color={colors.text} />
+            <Text variant="headline" color={colors.text} style={{ flex: 1, fontSize: 15 }}>
+              Share my ride
+            </Text>
+            <Text style={{ color: colors.textMuted, fontSize: 16 }}>›</Text>
+          </Pressable>
 
-          {/* Status Timeline */}
-          <StatusTimeline
-            currentStatus={order.status === 'in_transit' ? 'in_transit' : 'confirmed'}
-          />
-
-          {/* Cancel Order */}
-          <Button
-            title="Cancel order"
-            variant="ghost"
-            size="md"
-            onPress={() =>
-              router.push({
-                pathname: '/(modals)/cancel',
-                params: { orderId: id },
-              })
-            }
-          />
+          {/* Emergency Call 191 Link Row */}
+          <Pressable style={styles.menuRow} onPress={callEmergency}>
+            <Text style={{ fontSize: 18 }}>🚨</Text>
+            <Text variant="headline" color={colors.danger} style={{ flex: 1, fontSize: 15, fontWeight: '700' }}>
+              Call 191
+            </Text>
+            <Text style={{ color: colors.textMuted, fontSize: 16 }}>›</Text>
+          </Pressable>
         </ScrollView>
       </View>
+
+      {/* inDrive "Share your ride in real time" Modal Popup */}
+      <Modal
+        visible={shareModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShareModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.shareModalCard, { backgroundColor: colors.surface, borderRadius: radius.xl }]}>
+            {/* Visual Route Graphic with Pin & Shield */}
+            <View style={[styles.shareGraphicBox, { backgroundColor: '#EBF5FF', borderRadius: radius.lg }]}>
+              <Text style={{ fontSize: 56 }}>🗺️</Text>
+            </View>
+
+            <Text variant="display" color={colors.text} style={{ fontSize: 22, fontWeight: '800', textAlign: 'center' }}>
+              Share your ride in real time
+            </Text>
+
+            <Text variant="body" color={colors.textMuted} style={styles.shareSubtitle}>
+              Anyone you send the link to can follow your route and see errand details. It's safer with live updates.
+            </Text>
+
+            <View style={{ width: '100%', gap: 10, marginTop: 8 }}>
+              <Button
+                title="Share ride"
+                variant="primary"
+                size="lg"
+                onPress={handleShareRide}
+              />
+
+              <Button
+                title="Not now"
+                variant="secondary"
+                size="lg"
+                onPress={() => setShareModalOpen(false)}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  mapContainer: { flex: 1 },
-  map: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  floatingHeader: {
+  root: { flex: 1 },
+  mapContainer: { ...StyleSheet.absoluteFill },
+  map: { ...StyleSheet.absoluteFill },
+  topOverlay: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'transparent',
-    pointerEvents: 'box-none',
-  },
-  floatingRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    zIndex: 10,
     paddingHorizontal: 16,
-    paddingTop: 8,
-    pointerEvents: 'box-none',
+    gap: 8,
   },
-  floatingCircle: {
+  topNavRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  backCircle: {
     width: 44,
     height: 44,
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
   },
-  reportPill: {
-    paddingHorizontal: 14,
+  trustPill: {
+    flex: 1,
     height: 44,
+    borderRadius: 22,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
+    paddingHorizontal: 14,
+    gap: 8,
+  },
+  locationNoticePill: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    gap: 8,
+    marginTop: 4,
   },
   bottomSheet: {
-    paddingTop: 12,
-    borderTopWidth: 1,
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     maxHeight: '62%',
+    paddingTop: 8,
+    paddingHorizontal: 16,
+    paddingBottom: 24,
+    borderTopWidth: 1,
+    borderColor: 'rgba(0,0,0,0.06)',
   },
-  sheetHandle: {
-    width: 40,
+  grabHandle: {
+    width: 38,
     height: 4,
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 12,
+    marginBottom: 8,
   },
-  riderActionsRow: {
+  sheetScroll: {
+    gap: 16,
+    paddingBottom: 20,
+  },
+  driverHeaderRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  plateBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginTop: 6,
+  },
+  carGraphicWrap: {
+    width: 72,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  actionCol: {
     alignItems: 'center',
   },
-  divider: { height: 1, marginVertical: 4 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  avatarCircle: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  starRatingBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -8,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E2E8F0',
+    gap: 2,
+  },
+  actionCircleBtn: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  notifDot: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#EF4444',
+  },
+  notesPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    gap: 10,
+  },
+  detailSection: {
+    gap: 6,
+  },
+  paymentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  routePoints: {
+    gap: 6,
+    paddingTop: 2,
+  },
+  pointLineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  routeVerticalConnector: {
+    width: 2,
+    height: 12,
+    backgroundColor: '#CBD5E1',
+    marginLeft: 7,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E2E8F0',
+    gap: 12,
+  },
+  // Modal
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+    padding: 16,
+    paddingBottom: 32,
+  },
+  shareModalCard: {
+    padding: 24,
+    alignItems: 'center',
+    gap: 12,
+  },
+  shareGraphicBox: {
+    width: 120,
+    height: 120,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  shareSubtitle: {
+    textAlign: 'center',
+    fontSize: 14,
+    lineHeight: 20,
+  },
 })

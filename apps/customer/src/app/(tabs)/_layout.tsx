@@ -48,7 +48,7 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   tabBar: {
-    height: 60,
+    // height: 60,
     paddingBottom: 8,
     paddingTop: 6,
   },
