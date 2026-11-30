@@ -9,12 +9,14 @@ import { TASKS } from './tasks'
 const worker = createWorker(sql, TASKS)
 const scheduler = startScheduler(sql, SCHEDULES)
 
+let stopping = false
+
 const touch = () => {
   Bun.write('/tmp/worker-alive', String(Date.now())).catch(() => {})
 }
 touch()
 const heartbeatFile = setInterval(touch, 5000)
-heartbeatFile.unref?.()
+;(heartbeatFile as unknown as { unref?: () => void }).unref?.()
 
 logger.info('worker.starting', {
   schedules: SCHEDULES.length,
@@ -23,6 +25,7 @@ logger.info('worker.starting', {
 })
 
 const shutdown = async (signal: string) => {
+  stopping = true
   logger.info('worker.shutdown', { signal })
   scheduler.stop()
   clearInterval(heartbeatFile)
@@ -35,6 +38,7 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'))
 process.on('SIGINT', () => void shutdown('SIGINT'))
 
 worker.start().catch((error) => {
+  if (stopping) return
   logger.error('worker.start_failed', { error: String(error) })
   process.exit(1)
 })

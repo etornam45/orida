@@ -6,14 +6,77 @@ import { env } from '../config/env'
 const MIGRATIONS_DIR = join(import.meta.dir, '..', 'db', 'migrations')
 const ADVISORY_LOCK_KEY = 727274
 
+/**
+ * Splits a SQL file into statements without breaking on semicolons inside
+ * single-quoted strings, dollar-quoted bodies, or line comments.
+ */
 export function splitStatements(source: string): string[] {
-  return source
-    .split('\n')
-    .filter((line) => !line.trimStart().startsWith('--'))
-    .join('\n')
-    .split(/;\s*(?:\n|$)/)
-    .map((statement) => statement.trim())
-    .filter(Boolean)
+  const statements: string[] = []
+  let current = ''
+  let i = 0
+
+  while (i < source.length) {
+    const char = source[i]
+    const next = source[i + 1]
+
+    if (char === '-' && next === '-') {
+      while (i < source.length && source[i] !== '\n') i += 1
+      current += '\n'
+      continue
+    }
+
+    if (char === "'") {
+      current += char
+      i += 1
+      while (i < source.length) {
+        const inner = source[i]
+        current += inner
+        if (inner === "'") {
+          if (source[i + 1] === "'") {
+            current += source[i + 1]
+            i += 2
+            continue
+          }
+          i += 1
+          break
+        }
+        i += 1
+      }
+      continue
+    }
+
+    if (char === '$') {
+      const tagMatch = source.slice(i).match(/^\$[A-Za-z0-9_]*\$/)
+      if (tagMatch) {
+        const tag = tagMatch[0]
+        current += tag
+        i += tag.length
+        const end = source.indexOf(tag, i)
+        if (end === -1) {
+          current += source.slice(i)
+          break
+        }
+        current += source.slice(i, end + tag.length)
+        i = end + tag.length
+        continue
+      }
+    }
+
+    if (char === ';') {
+      const trimmed = current.trim()
+      if (trimmed) statements.push(trimmed)
+      current = ''
+      i += 1
+      continue
+    }
+
+    current += char
+    i += 1
+  }
+
+  const trimmed = current.trim()
+  if (trimmed) statements.push(trimmed)
+  return statements
 }
 
 export const DEFAULT_TEST_DATABASE_URL = 'postgres://orida:orida@localhost:55432/orida_test'

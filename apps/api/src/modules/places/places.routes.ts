@@ -1,0 +1,70 @@
+import { ApiError } from '@orida/shared'
+import { Elysia, t } from 'elysia'
+import { checkRateLimit } from '../../lib/rate-limit'
+import { auth } from '../../plugins/auth'
+import * as service from './places.service'
+
+function limit(key: string, max: number, windowMs: number): void {
+  if (!checkRateLimit(key, max, windowMs).allowed) throw ApiError.rateLimited()
+}
+
+export const placeRoutes = new Elysia({ prefix: '/places' })
+  .use(auth)
+  .get(
+    '/search',
+    ({ user, query }) => {
+      limit(`places:search:${user.id}`, 120, 60_000)
+      return service.searchPlaces(query)
+    },
+    {
+      auth: true,
+      query: t.Object({
+        q: t.String({ minLength: 1, maxLength: 80 }),
+        lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
+        lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),
+        limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20 })),
+      }),
+    },
+  )
+  .get(
+    '/nearby',
+    ({ user, query }) => {
+      limit(`places:nearby:${user.id}`, 60, 60_000)
+      return service.nearbyPlaces(query)
+    },
+    {
+      auth: true,
+      query: t.Object({
+        lat: t.Numeric({ minimum: -90, maximum: 90 }),
+        lng: t.Numeric({ minimum: -180, maximum: 180 }),
+        radiusM: t.Optional(t.Numeric({ minimum: 25, maximum: 20_000 })),
+        limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20 })),
+      }),
+    },
+  )
+  .get(
+    '/reverse',
+    ({ user, query }) => {
+      limit(`places:reverse:${user.id}`, 60, 60_000)
+      return service.reversePlace(query.lat, query.lng, query.radiusM)
+    },
+    {
+      auth: true,
+      query: t.Object({
+        lat: t.Numeric({ minimum: -90, maximum: 90 }),
+        lng: t.Numeric({ minimum: -180, maximum: 180 }),
+        radiusM: t.Optional(t.Numeric({ minimum: 25, maximum: 500 })),
+      }),
+    },
+  )
+  .get(
+    '/:id',
+    ({ user, params }) => {
+      limit(`places:get:${user.id}`, 120, 60_000)
+      return service.getPlace(params.id)
+    },
+    {
+      auth: true,
+      params: t.Object({ id: t.String({ maxLength: 64 }) }),
+    },
+  )

@@ -2,14 +2,10 @@
 
 FROM oven/bun:1 AS deps
 WORKDIR /app
-COPY package.json bun.lock ./
+COPY package.json bun.lock bunfig.toml ./
 COPY apps/api/package.json apps/api/
-COPY apps/admin/package.json apps/admin/
-COPY apps/customer/package.json apps/customer/
-COPY apps/rider/package.json apps/rider/
 COPY packages/shared/package.json packages/shared/
 COPY packages/api-client/package.json packages/api-client/
-COPY packages/ui/package.json packages/ui/
 RUN bun install --frozen-lockfile --production
 
 FROM oven/bun:1 AS runtime
@@ -21,7 +17,6 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends curl \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY package.json bun.lock ./
 COPY packages/shared ./packages/shared
 COPY apps/api ./apps/api

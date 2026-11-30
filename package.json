@@ -7,7 +7,8 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "bun run --cwd apps/api dev",
+    "dev": "bun run scripts/dev.ts",
+    "dev:api": "bun run --cwd apps/api dev",
     "dev:worker": "bun run --cwd apps/api dev:worker",
     "start": "bun run --cwd apps/api start",
     "worker": "bun run --cwd apps/api worker",

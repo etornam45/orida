@@ -1,0 +1,400 @@
+import {
+  ApiError,
+  feeForDistance,
+  MAX_NEGOTIATION_ROUNDS,
+  OFFER_TTL_MS,
+  type OfferBy,
+  REALTIME_EVENTS,
+} from '@orida/shared'
+import { sql } from '../../db/client'
+import { isUniqueViolation } from '../../lib/db-errors'
+import { isUuid } from '../../lib/ids'
+import { newId } from '../../lib/tokens'
+import { cancelJob, enqueue } from '../../queue/enqueue'
+import * as ordersRepo from '../orders/orders.repo'
+import { ORDER_EVENT, type OrderActor } from '../orders/orders.types'
+import { publishOrder, publishRiderFeed, publishUser } from '../realtime/publish'
+import * as walletService from '../wallet/wallet.service'
+import * as repo from './offers.repo'
+import type { CounterOfferBody, CreateOfferBody, Offer, OfferAcceptance } from './offers.types'
+
+function requireUuid(id: string, message: string): void {
+  if (!isUuid(id)) throw new ApiError('OFFER_NOT_FOUND', 404, message)
+}
+
+function requireOrderUuid(id: string): void {
+  if (!isUuid(id)) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+}
+
+async function requireApprovedRider(userId: string): Promise<void> {
+  const profile = await ordersRepo.findRiderProfile(userId)
+  if (profile?.status !== 'approved') {
+    throw new ApiError('RIDER_NOT_APPROVED', 403, 'Your rider account is not approved')
+  }
+}
+
+function requireOrderSearching(order: ordersRepo.OrderRow): void {
+  if (order.status === 'confirmed') {
+    throw ApiError.conflict('ORDER_ALREADY_CONFIRMED', 'This order has already been confirmed')
+  }
+  if (order.status !== 'searching' || new Date(order.search_expires_at).getTime() <= Date.now()) {
+    throw new ApiError('ORDER_NOT_SEARCHING', 409, 'This order is no longer accepting offers', {
+      status: order.status,
+    })
+  }
+}
+
+function requireOfferPending(offer: repo.OfferBaseRow): void {
+  if (offer.status !== 'pending') {
+    throw new ApiError('OFFER_NOT_PENDING', 409, 'This offer is no longer pending', {
+      status: offer.status,
+    })
+  }
+  if (new Date(offer.expires_at).getTime() <= Date.now()) {
+    throw new ApiError('OFFER_EXPIRED', 409, 'This offer has expired')
+  }
+}
+
+function requireRecipient(
+  order: ordersRepo.OrderRow,
+  offer: repo.OfferBaseRow,
+  actor: OrderActor,
+): void {
+  const recipientId = offer.proposed_by === 'rider' ? order.customer_id : offer.rider_id
+  if (actor.id !== recipientId) {
+    throw ApiError.forbidden('Only the offer recipient can perform this action')
+  }
+}
+
+function requireProposer(
+  order: ordersRepo.OrderRow,
+  offer: repo.OfferBaseRow,
+  actor: OrderActor,
+): void {
+  const proposerId = offer.proposed_by === 'rider' ? offer.rider_id : order.customer_id
+  if (actor.id !== proposerId) {
+    throw ApiError.forbidden('Only the offer proposer can withdraw it')
+  }
+}
+
+function requirePrice(order: ordersRepo.OrderRow, price: number): void {
+  const min = Number(order.min_price)
+  const max = Number(order.max_price)
+  if (!Number.isSafeInteger(price) || price < min || price > max) {
+    throw new ApiError(
+      'OFFER_PRICE_OUT_OF_RANGE',
+      422,
+      `price must be an integer between ${min} and ${max}`,
+      { min, max },
+    )
+  }
+}
+
+function requireEta(etaMinutes: number | undefined): number {
+  if (
+    etaMinutes === undefined ||
+    !Number.isSafeInteger(etaMinutes) ||
+    etaMinutes < 1 ||
+    etaMinutes > 180
+  ) {
+    throw ApiError.validation('etaMinutes must be an integer between 1 and 180')
+  }
+  return etaMinutes
+}
+
+async function loadOffer(offerId: string): Promise<Offer> {
+  const offer = await repo.findByIdWithRider(offerId)
+  if (!offer) throw new ApiError('OFFER_NOT_FOUND', 404, 'Offer not found')
+  return offer
+}
+
+export async function createOffer(
+  actor: OrderActor,
+  orderId: string,
+  body: CreateOfferBody,
+): Promise<Offer> {
+  requireOrderUuid(orderId)
+  await requireApprovedRider(actor.id)
+  await walletService.assertCanGoOnline(actor.id)
+
+  const offerId = newId()
+  const expiresAt = new Date(Date.now() + OFFER_TTL_MS)
+  const etaMinutes = requireEta(body.etaMinutes)
+
+  try {
+    await sql.begin(async (tx) => {
+      const order = await ordersRepo.findByIdForUpdate(tx, orderId)
+      if (!order) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+      requireOrderSearching(order)
+      requirePrice(order, body.price)
+
+      if (await repo.hasPendingForRider(orderId, actor.id)) {
+        throw new ApiError('OFFER_ALREADY_PENDING', 409, 'You already have a pending offer')
+      }
+
+      await repo.insertOffer(tx, {
+        id: offerId,
+        orderId,
+        riderId: actor.id,
+        parentOfferId: null,
+        proposedBy: 'rider',
+        round: 1,
+        price: body.price,
+        etaMinutes,
+        expiresAt,
+      })
+
+      await ordersRepo.insertEvent(tx, {
+        orderId,
+        actorId: actor.id,
+        type: ORDER_EVENT.offerCreated,
+        data: { offerId, price: body.price, etaMinutes },
+      })
+
+      await enqueue(
+        tx,
+        'offer.expire',
+        { offerId },
+        { key: `offer-expire:${offerId}`, delayMs: OFFER_TTL_MS },
+      )
+    })
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new ApiError('OFFER_ALREADY_PENDING', 409, 'You already have a pending offer')
+    }
+    throw error
+  }
+
+  return loadOffer(offerId)
+}
+
+export async function listOffers(actor: OrderActor, orderId: string): Promise<Offer[]> {
+  requireOrderUuid(orderId)
+  const order = await ordersRepo.findById(orderId)
+  if (!order) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+
+  if (actor.id === order.customer_id) return repo.listForOrder(orderId)
+  if (actor.role === 'rider') return repo.listForOrder(orderId, actor.id)
+  throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+}
+
+export async function acceptOffer(
+  actor: OrderActor,
+  orderId: string,
+  offerId: string,
+): Promise<OfferAcceptance> {
+  requireOrderUuid(orderId)
+  requireUuid(offerId, 'Offer not found')
+  if (actor.role === 'rider') await requireApprovedRider(actor.id)
+
+  let feeEntry: Awaited<ReturnType<typeof walletService.accrueFee>>['entry'] | null = null
+  let riderId = ''
+
+  const orderRow = await sql.begin(async (tx) => {
+    const order = await ordersRepo.findByIdForUpdate(tx, orderId)
+    if (!order) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+
+    const offer = await repo.findForUpdate(tx, orderId, offerId)
+    if (!offer) throw new ApiError('OFFER_NOT_FOUND', 404, 'Offer not found')
+
+    requireRecipient(order, offer, actor)
+    requireOrderSearching(order)
+    requireOfferPending(offer)
+
+    const platformFee = feeForDistance(Number(order.distance_m))
+    const accrual = await walletService.accrueFee(tx, {
+      riderId: offer.rider_id,
+      orderId,
+      fee: platformFee,
+      note: `Commission for order ${orderId}`,
+    })
+
+    await ordersRepo.markConfirmed(tx, {
+      orderId,
+      riderId: offer.rider_id,
+      agreedPrice: Number(offer.price),
+      platformFee,
+    })
+    await repo.markStatus(tx, offerId, 'accepted')
+
+    feeEntry = accrual.entry
+    riderId = offer.rider_id
+
+    const rejectedOfferIds = await repo.closePendingForOrder(tx, orderId, 'rejected', offerId)
+
+    await ordersRepo.insertEvent(tx, {
+      orderId,
+      actorId: actor.id,
+      type: ORDER_EVENT.offerAccepted,
+      data: {
+        offerId,
+        riderId: offer.rider_id,
+        price: Number(offer.price),
+        etaMinutes: offer.eta_minutes,
+      },
+    })
+
+    await cancelJob(tx, `order-expire:${orderId}`)
+    await cancelJob(tx, `order-widen:${orderId}`)
+    await cancelJob(tx, `offer-expire:${offerId}`)
+    for (const rejectedId of rejectedOfferIds) {
+      await cancelJob(tx, `offer-expire:${rejectedId}`)
+    }
+
+    const updated = await ordersRepo.findByIdForUpdate(tx, orderId)
+    if (!updated) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+    return updated
+  })
+
+  if (feeEntry) await walletService.publishWallet(riderId, feeEntry)
+
+  const detail = ordersRepo.toOrderDetail(orderRow)
+  const offer = await loadOffer(offerId)
+
+  await publishOrder(orderId, REALTIME_EVENTS.orderConfirmed, detail, orderId)
+  await publishUser(orderRow.customer_id, REALTIME_EVENTS.orderConfirmed, detail, orderId)
+  await publishUser(riderId, REALTIME_EVENTS.orderConfirmed, detail, orderId)
+  await publishRiderFeed(REALTIME_EVENTS.requestClosed, { orderId }, orderId)
+
+  return { order: detail, offer }
+}
+
+export async function rejectOffer(
+  actor: OrderActor,
+  orderId: string,
+  offerId: string,
+): Promise<Offer> {
+  requireOrderUuid(orderId)
+  requireUuid(offerId, 'Offer not found')
+
+  await sql.begin(async (tx) => {
+    const order = await ordersRepo.findByIdForUpdate(tx, orderId)
+    if (!order) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+
+    const offer = await repo.findForUpdate(tx, orderId, offerId)
+    if (!offer) throw new ApiError('OFFER_NOT_FOUND', 404, 'Offer not found')
+
+    requireRecipient(order, offer, actor)
+    requireOfferPending(offer)
+
+    await repo.markStatus(tx, offerId, 'rejected')
+    await ordersRepo.insertEvent(tx, {
+      orderId,
+      actorId: actor.id,
+      type: ORDER_EVENT.offerRejected,
+      data: { offerId, proposedBy: offer.proposed_by },
+    })
+    await cancelJob(tx, `offer-expire:${offerId}`)
+  })
+
+  return loadOffer(offerId)
+}
+
+export async function counterOffer(
+  actor: OrderActor,
+  orderId: string,
+  offerId: string,
+  body: CounterOfferBody,
+): Promise<Offer> {
+  requireOrderUuid(orderId)
+  requireUuid(offerId, 'Offer not found')
+  if (actor.role === 'rider') {
+    await requireApprovedRider(actor.id)
+    await walletService.assertCanGoOnline(actor.id)
+  }
+
+  const newOfferId = newId()
+  const expiresAt = new Date(Date.now() + OFFER_TTL_MS)
+
+  await sql.begin(async (tx) => {
+    const order = await ordersRepo.findByIdForUpdate(tx, orderId)
+    if (!order) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+
+    const parent = await repo.findForUpdate(tx, orderId, offerId)
+    if (!parent) throw new ApiError('OFFER_NOT_FOUND', 404, 'Offer not found')
+
+    requireRecipient(order, parent, actor)
+    requireOrderSearching(order)
+    requireOfferPending(parent)
+    requirePrice(order, body.price)
+
+    if (parent.round >= MAX_NEGOTIATION_ROUNDS) {
+      throw new ApiError(
+        'OFFER_ROUND_LIMIT_REACHED',
+        409,
+        'The negotiation round limit has been reached',
+        { rounds: MAX_NEGOTIATION_ROUNDS },
+      )
+    }
+
+    const proposedBy: OfferBy = parent.proposed_by === 'rider' ? 'customer' : 'rider'
+    const etaMinutes = proposedBy === 'rider' ? requireEta(body.etaMinutes) : null
+
+    await repo.markStatus(tx, offerId, 'countered')
+    await repo.insertOffer(tx, {
+      id: newOfferId,
+      orderId,
+      riderId: parent.rider_id,
+      parentOfferId: parent.id,
+      proposedBy,
+      round: parent.round + 1,
+      price: body.price,
+      etaMinutes,
+      expiresAt,
+    })
+
+    await ordersRepo.insertEvent(tx, {
+      orderId,
+      actorId: actor.id,
+      type: ORDER_EVENT.offerCountered,
+      data: {
+        parentOfferId: parent.id,
+        offerId: newOfferId,
+        proposedBy,
+        price: body.price,
+        etaMinutes,
+      },
+    })
+
+    await cancelJob(tx, `offer-expire:${parent.id}`)
+    await enqueue(
+      tx,
+      'offer.expire',
+      { offerId: newOfferId },
+      { key: `offer-expire:${newOfferId}`, delayMs: OFFER_TTL_MS },
+    )
+  })
+
+  return loadOffer(newOfferId)
+}
+
+export async function withdrawOffer(
+  actor: OrderActor,
+  orderId: string,
+  offerId: string,
+): Promise<Offer> {
+  requireOrderUuid(orderId)
+  requireUuid(offerId, 'Offer not found')
+
+  await sql.begin(async (tx) => {
+    const order = await ordersRepo.findByIdForUpdate(tx, orderId)
+    if (!order) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+
+    const offer = await repo.findForUpdate(tx, orderId, offerId)
+    if (!offer) throw new ApiError('OFFER_NOT_FOUND', 404, 'Offer not found')
+
+    requireProposer(order, offer, actor)
+    requireOfferPending(offer)
+
+    await repo.markStatus(tx, offerId, 'withdrawn')
+    await ordersRepo.insertEvent(tx, {
+      orderId,
+      actorId: actor.id,
+      type: ORDER_EVENT.offerWithdrawn,
+      data: { offerId, proposedBy: offer.proposed_by },
+    })
+    await cancelJob(tx, `offer-expire:${offerId}`)
+  })
+
+  return loadOffer(offerId)
+}

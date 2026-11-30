@@ -1,2 +1,5 @@
 [test]
 preload = ["./apps/api/test/preload.ts"]
+
+[install]
+linker = "hoisted"

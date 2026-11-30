@@ -31,4 +31,4 @@ const cleanup = setInterval(() => {
     if (bucket.resetAt <= now) buckets.delete(key)
   }
 }, 60_000)
-cleanup.unref?.()
+;(cleanup as unknown as { unref?: () => void }).unref?.()

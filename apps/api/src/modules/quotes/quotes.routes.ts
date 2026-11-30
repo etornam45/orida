@@ -1,0 +1,30 @@
+import { ApiError } from '@orida/shared'
+import { Elysia, t } from 'elysia'
+import { checkRateLimit } from '../../lib/rate-limit'
+import { auth } from '../../plugins/auth'
+import * as service from './quotes.service'
+
+const point = t.Object({
+  placeId: t.Optional(t.String({ minLength: 36, maxLength: 36 })),
+  lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
+  lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),
+  text: t.Optional(t.String({ maxLength: 200 })),
+})
+
+export const quoteRoutes = new Elysia({ prefix: '/quotes' }).use(auth).post(
+  '/',
+  ({ user, body }) => {
+    if (!checkRateLimit(`quotes:${user.id}`, 60, 60_000).allowed) {
+      throw ApiError.rateLimited()
+    }
+    return service.createQuote(body)
+  },
+  {
+    auth: true,
+    body: t.Object({
+      pickup: point,
+      dropoff: point,
+      packageSize: t.Union([t.Literal('small'), t.Literal('medium'), t.Literal('large')]),
+    }),
+  },
+)

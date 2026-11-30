@@ -148,7 +148,7 @@ export function createWorker(
       )
     }
   }, heartbeatMs)
-  heartbeat.unref?.()
+  ;(heartbeat as unknown as { unref?: () => void }).unref?.()
 
   return {
     workerId,

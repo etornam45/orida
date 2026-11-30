@@ -1,0 +1,79 @@
+import { ApiError } from '@orida/shared'
+import { Elysia, t } from 'elysia'
+import { checkRateLimit } from '../../lib/rate-limit'
+import { auth } from '../../plugins/auth'
+import * as service from './offers.service'
+
+function limit(key: string, max: number, windowMs: number): void {
+  if (!checkRateLimit(key, max, windowMs).allowed) throw ApiError.rateLimited()
+}
+
+const params = t.Object({
+  id: t.String({ maxLength: 36 }),
+  offerId: t.String({ maxLength: 36 }),
+})
+
+const orderParams = t.Object({ id: t.String({ maxLength: 36 }) })
+
+export const offerRoutes = new Elysia({ prefix: '/orders' })
+  .use(auth)
+  .post(
+    '/:id/offers',
+    ({ user, params: routeParams, body, set }) => {
+      limit(`offers:create:${user.id}`, 30, 60_000)
+      set.status = 201
+      return service.createOffer(user, routeParams.id, body)
+    },
+    {
+      auth: ['rider'],
+      params: orderParams,
+      body: t.Object({
+        price: t.Numeric({ minimum: 1, maximum: 1_000_000 }),
+        etaMinutes: t.Numeric({ minimum: 1, maximum: 180 }),
+      }),
+    },
+  )
+  .get('/:id/offers', ({ user, params: routeParams }) => service.listOffers(user, routeParams.id), {
+    auth: true,
+    params: orderParams,
+  })
+  .post(
+    '/:id/offers/:offerId/accept',
+    async ({ user, params: routeParams }) => {
+      limit(`offers:accept:${user.id}`, 60, 60_000)
+      return service.acceptOffer(user, routeParams.id, routeParams.offerId)
+    },
+    { auth: true, params },
+  )
+  .post(
+    '/:id/offers/:offerId/reject',
+    async ({ user, params: routeParams }) => {
+      limit(`offers:reject:${user.id}`, 60, 60_000)
+      return service.rejectOffer(user, routeParams.id, routeParams.offerId)
+    },
+    { auth: true, params },
+  )
+  .post(
+    '/:id/offers/:offerId/counter',
+    ({ user, params: routeParams, body, set }) => {
+      limit(`offers:counter:${user.id}`, 30, 60_000)
+      set.status = 201
+      return service.counterOffer(user, routeParams.id, routeParams.offerId, body)
+    },
+    {
+      auth: true,
+      params,
+      body: t.Object({
+        price: t.Numeric({ minimum: 1, maximum: 1_000_000 }),
+        etaMinutes: t.Optional(t.Numeric({ minimum: 1, maximum: 180 })),
+      }),
+    },
+  )
+  .post(
+    '/:id/offers/:offerId/withdraw',
+    async ({ user, params: routeParams }) => {
+      limit(`offers:withdraw:${user.id}`, 60, 60_000)
+      return service.withdrawOffer(user, routeParams.id, routeParams.offerId)
+    },
+    { auth: true, params },
+  )

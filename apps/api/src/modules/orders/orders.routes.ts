@@ -1,0 +1,224 @@
+import { ApiError } from '@orida/shared'
+import { Elysia, t } from 'elysia'
+import { checkRateLimit } from '../../lib/rate-limit'
+import { auth } from '../../plugins/auth'
+import * as service from './orders.service'
+
+function limit(key: string, max: number, windowMs: number): void {
+  if (!checkRateLimit(key, max, windowMs).allowed) throw ApiError.rateLimited()
+}
+
+const point = t.Object({
+  placeId: t.Optional(t.String({ minLength: 36, maxLength: 36 })),
+  lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
+  lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),
+  text: t.Optional(t.String({ maxLength: 200 })),
+})
+
+const orderParams = t.Object({ id: t.String({ maxLength: 36 }) })
+
+const orderStatus = t.Union([
+  t.Literal('searching'),
+  t.Literal('confirmed'),
+  t.Literal('in_transit'),
+  t.Literal('delivered'),
+  t.Literal('completed'),
+  t.Literal('cancelled'),
+  t.Literal('expired'),
+  t.Literal('disputed'),
+])
+
+export const orderRoutes = new Elysia({ prefix: '/orders' })
+  .use(auth)
+  .post(
+    '/',
+    ({ user, body, set }) => {
+      limit(`orders:create:${user.id}`, 10, 60_000)
+      set.status = 201
+      return service.createOrder(user.id, body)
+    },
+    {
+      auth: ['customer'],
+      body: t.Object({
+        pickup: point,
+        dropoff: point,
+        packageSize: t.Union([t.Literal('small'), t.Literal('medium'), t.Literal('large')]),
+        pickupContact: t.Optional(t.String({ maxLength: 24 })),
+        receiverName: t.String({ minLength: 1, maxLength: 120 }),
+        receiverPhone: t.String({ minLength: 6, maxLength: 24 }),
+        packageNote: t.Optional(t.Union([t.String({ maxLength: 500 }), t.Null()])),
+        pickupAccuracy: t.Optional(
+          t.Union([t.Literal('exact'), t.Literal('landmark'), t.Literal('area')]),
+        ),
+        proposedPrice: t.Optional(t.Numeric({ minimum: 1, maximum: 1_000_000 })),
+      }),
+    },
+  )
+  .get('/:id', ({ user, params }) => service.getOrder(user, params.id), {
+    auth: true,
+    params: orderParams,
+  })
+  .post(
+    '/:id/cancel',
+    ({ user, params, body }) => {
+      limit(`orders:cancel:${user.id}`, 30, 60_000)
+      return service.cancelOrder(user, params.id, body.reason ?? null)
+    },
+    {
+      auth: ['customer'],
+      params: orderParams,
+      body: t.Object({
+        reason: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
+      }),
+    },
+  )
+  .post(
+    '/:id/delivery-code',
+    ({ user, params }) => {
+      limit(`orders:code:${user.id}`, 10, 60_000)
+      return service.rotateDeliveryCode(user, params.id)
+    },
+    { auth: ['customer'], params: orderParams },
+  )
+  .post(
+    '/:id/pickup',
+    ({ user, params, body }) => {
+      limit(`orders:pickup:${user.id}`, 30, 60_000)
+      return service.markPickedUp(user, params.id, body?.photoKey ?? null)
+    },
+    {
+      auth: ['rider'],
+      params: orderParams,
+      body: t.Optional(
+        t.Object({ photoKey: t.Optional(t.Union([t.String({ maxLength: 500 }), t.Null()])) }),
+      ),
+    },
+  )
+  .post(
+    '/:id/deliver',
+    ({ user, params, body }) => {
+      limit(`orders:deliver:${user.id}`, 30, 60_000)
+      const code = body.otp ?? body.deliveryCode
+      if (!code) throw ApiError.validation('deliveryCode is required')
+      return service.markDelivered(user, params.id, code, body.photoKey ?? null)
+    },
+    {
+      auth: ['rider'],
+      params: orderParams,
+      body: t.Object({
+        deliveryCode: t.Optional(t.String({ minLength: 6, maxLength: 6 })),
+        otp: t.Optional(t.String({ minLength: 6, maxLength: 6 })),
+        photoKey: t.Optional(t.Union([t.String({ maxLength: 500 }), t.Null()])),
+      }),
+    },
+  )
+  .post(
+    '/:id/complete',
+    ({ user, params }) => {
+      limit(`orders:complete:${user.id}`, 30, 60_000)
+      return service.completeOrder(user, params.id)
+    },
+    { auth: ['customer'], params: orderParams },
+  )
+  .post(
+    '/:id/raise-price',
+    ({ user, params, body }) => {
+      limit(`orders:raise:${user.id}`, 20, 60_000)
+      return service.raisePrice(user, params.id, body.price)
+    },
+    {
+      auth: ['customer'],
+      params: orderParams,
+      body: t.Object({ price: t.Numeric({ minimum: 1, maximum: 1_000_000 }) }),
+    },
+  )
+  .post(
+    '/:id/rating',
+    ({ user, params, body }) => {
+      limit(`orders:rating:${user.id}`, 20, 60_000)
+      return service.rateOrder(user, params.id, body.stars, body.comment ?? null)
+    },
+    {
+      auth: true,
+      params: orderParams,
+      body: t.Object({
+        stars: t.Numeric({ minimum: 1, maximum: 5 }),
+        comment: t.Optional(t.Union([t.String({ maxLength: 500 }), t.Null()])),
+      }),
+    },
+  )
+  .post(
+    '/:id/dispute',
+    ({ user, params, body }) => {
+      limit(`orders:dispute:${user.id}`, 10, 60_000)
+      return service.openDispute(user, params.id, body.reason)
+    },
+    {
+      auth: true,
+      params: orderParams,
+      body: t.Object({ reason: t.String({ minLength: 5, maxLength: 1000 }) }),
+    },
+  )
+  .post(
+    '/:id/accept',
+    ({ user, params }) => {
+      limit(`orders:accept:${user.id}`, 60, 60_000)
+      return service.acceptFixedPrice(user, params.id)
+    },
+    { auth: ['rider'], params: orderParams },
+  )
+  .put(
+    '/:id/pickup-pin',
+    ({ user, params, body }) => {
+      limit(`orders:pickup-pin:${user.id}`, 30, 60_000)
+      return service.setPickupPin(user, params.id, body.lat, body.lng)
+    },
+    {
+      auth: ['rider'],
+      params: orderParams,
+      body: t.Object({
+        lat: t.Numeric({ minimum: -90, maximum: 90 }),
+        lng: t.Numeric({ minimum: -180, maximum: 180 }),
+      }),
+    },
+  )
+  .post(
+    '/:id/rider-cancel',
+    ({ user, params, body }) => {
+      limit(`orders:rider-cancel:${user.id}`, 20, 60_000)
+      return service.riderCancel(user, params.id, body.reason)
+    },
+    {
+      auth: ['rider'],
+      params: orderParams,
+      body: t.Object({ reason: t.String({ minLength: 3, maxLength: 500 }) }),
+    },
+  )
+
+export const myOrderRoutes = new Elysia({ prefix: '/me/orders' })
+  .use(auth)
+  .get('/', ({ user, query }) => service.listMyOrders(user, query), {
+    auth: true,
+    query: t.Object({
+      status: t.Optional(orderStatus),
+      before: t.Optional(t.String({ maxLength: 40 })),
+      limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50 })),
+    }),
+  })
+
+export const riderOrderRoutes = new Elysia({ prefix: '/rider/orders' }).use(auth).get(
+  '/available',
+  ({ user, query }) => {
+    limit(`orders:available:${user.id}`, 60, 60_000)
+    return service.listAvailableOrders(user, query)
+  },
+  {
+    auth: ['rider'],
+    query: t.Object({
+      lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
+      lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),
+      radiusM: t.Optional(t.Numeric({ minimum: 500, maximum: 20_000 })),
+      limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50 })),
+    }),
+  },
+)

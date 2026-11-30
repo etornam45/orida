@@ -62,6 +62,13 @@ export const orders = pgTable(
     pickupAccuracy: pickupAccuracyEnum('pickup_accuracy').notNull().default('exact'),
     autoAccept: boolean('auto_accept').notNull().default(false),
     createdBy: uuid('created_by').references(() => users.id),
+    organizationId: uuid('organization_id'),
+    externalRef: text('external_ref'),
+    batchId: uuid('batch_id'),
+    dispatchMode: text('dispatch_mode').notNull().default('broadcast'),
+    scheduledFor: timestamp('scheduled_for', { withTimezone: true }),
+    payer: text('payer').notNull().default('sender'),
+    quoteId: uuid('quote_id'),
 
     deliveryOtpHash: text('delivery_otp_hash'),
     searchExpiresAt: timestamp('search_expires_at', { withTimezone: true }).notNull(),
@@ -80,6 +87,15 @@ export const orders = pgTable(
     index('orders_rider_idx').on(table.riderId, table.createdAt),
     index('orders_status_idx').on(table.status),
     index('orders_searching_pickup_idx').on(table.pickupPoint).where(sql`status = 'searching'`),
+    index('orders_active_customer_idx')
+      .on(table.customerId)
+      .where(sql`status IN ('searching', 'confirmed', 'in_transit')`),
+    index('orders_active_rider_idx')
+      .on(table.riderId)
+      .where(sql`rider_id IS NOT NULL AND status IN ('confirmed', 'in_transit')`),
+    index('orders_organization_idx')
+      .on(table.organizationId, table.createdAt)
+      .where(sql`organization_id IS NOT NULL`),
     check('orders_price_in_range', sql`proposed_price BETWEEN min_price AND max_price`),
   ],
 )

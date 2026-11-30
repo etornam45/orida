@@ -20,11 +20,40 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   ORDER_PRICE_OUT_OF_RANGE: 'Proposed price is outside the acceptable range.',
   OFFER_NOT_FOUND: 'Offer not found or no longer available.',
   OFFER_NOT_PENDING: 'Offer is no longer active.',
+  OFFER_REQUIRED: 'This order requires an offer.',
   OFFER_EXPIRED: 'Offer has expired.',
   OFFER_ALREADY_PENDING: 'You already have an active offer on this order.',
   OFFER_PRICE_OUT_OF_RANGE: 'Offered price is outside the allowed bracket.',
   OFFER_ROUND_LIMIT_REACHED: 'Negotiation round limit reached for this offer.',
   RIDER_NOT_APPROVED: 'Your rider account is pending review or not active.',
+  RIDER_ALREADY_APPLIED: 'You have already submitted a rider application.',
+  RIDER_NOT_ONLINE: 'Go online before performing this action.',
+  RIDER_BUSY: 'You already have an active delivery.',
+  WALLET_RESTRICTED: 'Your wallet is restricted. Top up to clear the amount owed.',
+  WALLET_BLOCKED: 'Your wallet is blocked. Contact Orida support.',
+  TOPUP_NOT_FOUND: 'Top-up not found.',
+  TOPUP_NOT_PENDING: 'This top-up is no longer pending.',
+  TOPUP_AMOUNT_INVALID: 'Top-up amount is outside the allowed range.',
+  PAYMENT_PROVIDER_ERROR: 'The payment provider could not process this request.',
+  WEBHOOK_SIGNATURE_INVALID: 'Webhook signature could not be verified.',
+  WEBHOOK_EVENT_INVALID: 'Webhook event is invalid.',
+  ORDER_ACTIVE_LIMIT_REACHED: 'You already have an active order.',
+  ORDER_NOT_ASSIGNED: 'This order is not assigned to you.',
+  ORDER_CANCEL_WINDOW_CLOSED: 'The cancellation window for this order has closed.',
+  CONTACT_NOT_AVAILABLE: 'Contact details are only available after confirmation.',
+  TRACKING_NOT_ALLOWED: 'Location updates are not allowed for this order.',
+  TRACKING_ACCURACY_INVALID: 'Location accuracy is too low.',
+  RATING_NOT_ALLOWED: 'You cannot rate this order yet.',
+  RATING_ALREADY_EXISTS: 'You have already rated this order.',
+  DISPUTE_NOT_FOUND: 'Dispute not found.',
+  DISPUTE_NOT_OPEN: 'This dispute is already closed.',
+  UPLOAD_INVALID: 'The upload request is invalid.',
+  GEO_PROVIDER_UNAVAILABLE: 'Location services are temporarily unavailable.',
+  JOB_NOT_FOUND: 'Job not found.',
+  IDEMPOTENCY_KEY_REQUIRED: 'An Idempotency-Key header is required.',
+  CONFIG_INVALID: 'Configuration value is invalid.',
+  CREDIT_LIMIT_EXCEEDED: 'The requested credit limit is outside the allowed range.',
+  REVERSAL_LIMIT_REACHED: 'Too many fee reversals. Contact Orida support.',
   DELIVERY_CODE_INVALID: 'Incorrect delivery code. Ask receiver for the 6-digit code.',
   DELIVERY_CODE_NOT_AVAILABLE: 'Delivery code is not ready yet.',
   PLACE_NOT_FOUND: 'Location could not be found.',
@@ -38,7 +67,10 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   INTERNAL_ERROR: 'Something went wrong on our end. Please try again.',
 }
 
-export function getErrorMessage(code?: string | null, fallback = 'Something went wrong. Try again.'): string {
+export function getErrorMessage(
+  code?: string | null,
+  fallback = 'Something went wrong. Try again.',
+): string {
   if (!code) return fallback
   return (ERROR_MESSAGES as Record<string, string>)[code] ?? fallback
 }

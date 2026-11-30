@@ -1,5 +1,50 @@
 export type RealtimeListener<T = unknown> = (payload: T) => void
 
+export const REALTIME_CHANNEL_PREFIX = {
+  user: 'user:',
+  order: 'order:',
+  riderFeed: 'rider-feed:',
+} as const
+
+export const REALTIME_EVENTS = {
+  requestNew: 'request.new',
+  requestClosed: 'request.closed',
+  offerNew: 'offer.new',
+  offerCountered: 'offer.countered',
+  offerExpired: 'offer.expired',
+  orderConfirmed: 'order.confirmed',
+  orderStatus: 'order.status',
+  walletUpdated: 'wallet.updated',
+  topupSucceeded: 'topup.succeeded',
+  topupFailed: 'topup.failed',
+  riderLocation: 'rider.location',
+} as const
+
+export type RealtimeEvent = (typeof REALTIME_EVENTS)[keyof typeof REALTIME_EVENTS]
+
+export const REALTIME_CLIENT_EVENTS = {
+  loc: 'loc',
+  ack: 'ack',
+  sync: 'sync',
+  ping: 'ping',
+} as const
+
+export type RealtimeClientEvent =
+  (typeof REALTIME_CLIENT_EVENTS)[keyof typeof REALTIME_CLIENT_EVENTS]
+
+export interface RealtimeFrame<T = unknown> {
+  t: string
+  id?: string
+  d?: T
+}
+
+export interface RealtimeEnvelope {
+  channel: string
+  type: RealtimeEvent | string
+  data: unknown
+  id?: string
+}
+
 export interface RealtimeConfig {
   url: string
   getToken: () => string | null | Promise<string | null>
@@ -34,7 +79,10 @@ export class RealtimeClient {
   }
 
   connect(): void {
-    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
+    if (
+      this.ws &&
+      (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)
+    ) {
       return
     }
 
@@ -63,9 +111,9 @@ export class RealtimeClient {
       this.ws.onmessage = (event) => {
         try {
           const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data
-          const type = data?.type || data?.event
+          const type = data?.t || data?.type || data?.event
           if (type) {
-            this.emit(type, data.payload ?? data.data ?? data)
+            this.emit(type, data.payload ?? data.d ?? data.data ?? data)
           }
         } catch {
           // ignore non-json messages
@@ -94,7 +142,7 @@ export class RealtimeClient {
     // Exponential backoff with jitter
     const delay = Math.min(
       this.maxReconnectDelayMs,
-      Math.floor(Math.random() * 1000 + Math.pow(1.5, Math.min(this.reconnectAttempts, 8)) * 500),
+      Math.floor(Math.random() * 1000 + 1.5 ** Math.min(this.reconnectAttempts, 8) * 500),
     )
     this.reconnectTimer = setTimeout(() => {
       this.connect()

@@ -93,7 +93,7 @@ export function startScheduler(
 
   tick()
   const timer = setInterval(tick, intervalMs)
-  timer.unref?.()
+  ;(timer as unknown as { unref?: () => void }).unref?.()
 
   return {
     stop() {

@@ -61,11 +61,26 @@ export type DocType = (typeof DOC_TYPES)[number]
 export const PACKAGE_SIZES = ['small', 'medium', 'large'] as const
 export type PackageSize = (typeof PACKAGE_SIZES)[number]
 
-export const ORDER_CHANNELS = ['app', 'ussd', 'admin'] as const
+export const ORDER_CHANNELS = ['app', 'ussd', 'admin', 'business', 'api'] as const
 export type OrderChannel = (typeof ORDER_CHANNELS)[number]
+
+export const DISPATCH_MODES = ['broadcast', 'sequential'] as const
+export type DispatchMode = (typeof DISPATCH_MODES)[number]
+
+export const PAYERS = ['sender', 'receiver'] as const
+export type Payer = (typeof PAYERS)[number]
 
 export const PICKUP_ACCURACIES = ['exact', 'landmark', 'area'] as const
 export type PickupAccuracy = (typeof PICKUP_ACCURACIES)[number]
 
 export const ACCOUNT_STATUSES = ['active', 'restricted', 'blocked'] as const
 export type AccountStatus = (typeof ACCOUNT_STATUSES)[number]
+
+export const MOMO_NETWORKS = ['mtn', 'telecel', 'at'] as const
+export type MomoNetwork = (typeof MOMO_NETWORKS)[number]
+
+export const DISPUTE_STATUSES = ['open', 'resolved', 'rejected'] as const
+export type DisputeStatus = (typeof DISPUTE_STATUSES)[number]
+
+export const PHOTO_KINDS = ['pickup', 'dropoff'] as const
+export type PhotoKind = (typeof PHOTO_KINDS)[number]

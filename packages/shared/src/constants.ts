@@ -16,6 +16,34 @@ export const SEARCH_WIDEN_DELAY_MS = 45 * 1000
 export const MIN_TOPUP_PESEWAS = 500
 export const MAX_TOPUP_PESEWAS = 20_000
 
+export const MAX_ONLINE_AVAILABLE_FEE = 400
+export const DUNNING_RESTRICT_AFTER_DAYS = 2
+export const DUNNING_BLOCK_AFTER_DAYS = 7
+export const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000
+
+export const TOPUP_VERIFY_STEPS_MS = [30_000, 60_000, 120_000, 300_000] as const
+export const TOPUP_EXPIRE_MS = 10 * 60 * 1000
+
+export const ORDER_CANCEL_REVERSAL_WINDOW_MS = 2 * 60 * 1000
+export const CUSTOMER_STRIKE_LIMIT = 3
+export const CUSTOMER_STRIKE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
+export const CUSTOMER_STRIKE_BLOCK_MS = 24 * 60 * 60 * 1000
+export const MAX_ACTIVE_ORDERS_PER_USER = 1
+
+export const RIDER_LOCATION_MAX_ACCURACY_M = 100
+export const LOCATION_SAMPLE_INTERVAL_MS = 15_000
+export const PROXIMITY_PROMPT_M = 150
+export const RIDER_PRESENCE_PING_MS = 30_000
+export const RIDER_STALE_PRESENCE_MS = 2 * 60 * 1000
+
+export const RIDER_REVERSAL_WEEKLY_CAP = 3
+
+export const GEO_DISTANCE_CACHE_MS = 10 * 60 * 1000
+export const GEO_FALLBACK_DISTANCE_FACTOR = 1.3
+export const GEO_DEFAULT_DAILY_CAP = 1_000
+
+export const DATA_RETENTION_DAYS = 30
+
 export const KUMASI_CENTER = { lat: 6.6885, lng: -1.6244 } as const
 export const SERVICE_AREA_RADIUS_M = 30_000
 export const QUOTE_MIN_DISTANCE_M = 50
