@@ -7,6 +7,7 @@ import { Elysia } from 'elysia'
 import { sql } from '../../db/client'
 import { logger } from '../../lib/logger'
 import { auth } from '../../plugins/auth'
+import * as ordersRepo from '../orders/orders.repo'
 import * as trackingService from '../tracking/tracking.service'
 
 interface Sendable {
@@ -16,7 +17,6 @@ interface Sendable {
 interface Client {
   ws: Sendable
   userId: string
-  role: string
   channels: Set<string>
 }
 
@@ -92,12 +92,10 @@ export const wsRoutes = new Elysia().use(auth).ws('/v1/ws', {
     const client: Client = {
       ws,
       userId: claims.sub,
-      role: claims.role,
       channels: new Set(),
     }
     clients.set(ws.raw as unknown as object, client)
     subscribe(client, `${REALTIME_CHANNEL_PREFIX.user}${client.userId}`)
-    if (client.role === 'rider') subscribe(client, `${REALTIME_CHANNEL_PREFIX.riderFeed}global`)
 
     try {
       await subscribeOrders(client)
@@ -125,6 +123,17 @@ export const wsRoutes = new Elysia().use(auth).ws('/v1/ws', {
       case REALTIME_CLIENT_EVENTS.sync:
         await subscribeOrders(client)
         return
+      case REALTIME_CLIENT_EVENTS.feed: {
+        try {
+          const profile = await ordersRepo.findRiderProfile(client.userId)
+          if (profile?.status === 'approved') {
+            subscribe(client, `${REALTIME_CHANNEL_PREFIX.riderFeed}global`)
+          }
+        } catch (error) {
+          logger.warn('ws.feed_subscribe_failed', { error: String(error) })
+        }
+        return
+      }
       case REALTIME_CLIENT_EVENTS.ack:
         return
       case REALTIME_CLIENT_EVENTS.loc: {

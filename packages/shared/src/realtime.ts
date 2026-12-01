@@ -27,6 +27,7 @@ export const REALTIME_CLIENT_EVENTS = {
   ack: 'ack',
   sync: 'sync',
   ping: 'ping',
+  feed: 'feed',
 } as const
 
 export type RealtimeClientEvent =
@@ -177,9 +178,10 @@ export class RealtimeClient {
     }
   }
 
-  send(type: string, payload: unknown): void {
+  send(type: string, payload?: unknown): void {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify({ type, payload }))
+      const frame = payload === undefined ? { t: type } : { t: type, d: payload }
+      this.ws.send(JSON.stringify(frame))
     }
   }
 

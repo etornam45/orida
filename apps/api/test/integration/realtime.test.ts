@@ -105,4 +105,60 @@ describe('realtime gateway', () => {
     customerWs.ws.close()
     riderWs.ws.close()
   })
+
+  it('subscribes to the rider feed only after an approved client sends feed', async () => {
+    const customer = await loginAs()
+    const rider = await loginAsRider()
+    const pending = await loginAsRider(undefined, { approved: false })
+    const riderWs = await connect(rider.token)
+    const pendingWs = await connect(pending.token)
+
+    const first = await apiRequest('/v1/orders', {
+      method: 'POST',
+      token: customer.token,
+      body: {
+        pickup: { ...kejetia, text: 'Kejetia' },
+        dropoff: { ...asafo, text: 'Asafo' },
+        packageSize: 'small',
+        receiverName: 'Ama Mensah',
+        receiverPhone: '0241234567',
+      },
+    })
+    expect(first.status).toBe(201)
+    await Bun.sleep(800)
+    expect(riderWs.messages.some((item) => item.t === 'request.new')).toBe(false)
+
+    riderWs.ws.send(JSON.stringify({ t: 'feed' }))
+    pendingWs.ws.send(JSON.stringify({ t: 'feed' }))
+    await Bun.sleep(200)
+
+    const sender = await loginAs()
+    const second = await apiRequest('/v1/orders', {
+      method: 'POST',
+      token: sender.token,
+      body: {
+        pickup: { ...kejetia, text: 'Kejetia' },
+        dropoff: { ...asafo, text: 'Asafo' },
+        packageSize: 'small',
+        receiverName: 'Kofi Mensah',
+        receiverPhone: '0241234568',
+      },
+    })
+    expect(second.status).toBe(201)
+
+    const frame = await waitForFrame(riderWs.messages, 'request.new')
+    expect(frame.d).toMatchObject({ orderId: second.body.id })
+    expect(
+      riderWs.messages.some(
+        (item) =>
+          item.t === 'request.new' && (item.d as { orderId?: string }).orderId === first.body.id,
+      ),
+    ).toBe(false)
+
+    await Bun.sleep(400)
+    expect(pendingWs.messages.some((item) => item.t === 'request.new')).toBe(false)
+
+    riderWs.ws.close()
+    pendingWs.ws.close()
+  })
 })
