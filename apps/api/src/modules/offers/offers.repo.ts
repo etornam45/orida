@@ -21,6 +21,7 @@ export interface OfferBaseRow {
 
 interface OfferWithRiderRow extends OfferBaseRow {
   rider_full_name: string | null
+  rider_phone: string | null
   rider_avatar_url: string | null
   rider_rating_avg: number | string
   rider_rating_count: number
@@ -70,6 +71,7 @@ const OFFER_WITH_RIDER_FIELDS = sql`
   ofr.expires_at,
   ofr.created_at,
   u.full_name AS rider_full_name,
+  u.phone_e164 AS rider_phone,
   u.avatar_url AS rider_avatar_url,
   u.rating_avg AS rider_rating_avg,
   u.rating_count AS rider_rating_count,
@@ -112,6 +114,8 @@ function toOffer(row: OfferWithRiderRow): Offer {
     rider: {
       id: row.rider_id,
       fullName: row.rider_full_name,
+      // Only shared once the customer has chosen this rider.
+      phone: row.status === 'accepted' ? row.rider_phone : null,
       avatarUrl: row.rider_avatar_url,
       ratingAvg: Number(row.rider_rating_avg),
       ratingCount: Number(row.rider_rating_count),

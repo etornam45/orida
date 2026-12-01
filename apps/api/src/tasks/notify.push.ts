@@ -19,6 +19,10 @@ const MESSAGES: Record<string, { title: string; body: string }> = {
   },
   'order.confirmed': { title: 'Order confirmed', body: 'Your rider is on the way.' },
   'order.status': { title: 'Order update', body: 'Your delivery status changed.' },
+  'offer.countered': {
+    title: 'Counter offer',
+    body: 'A customer countered your offer. Open Orida to answer.',
+  },
   'offer.new': { title: 'New offer', body: 'A rider made an offer on your order.' },
   'request.new': { title: 'New delivery nearby', body: 'Open Orida to view the request.' },
 }

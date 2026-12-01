@@ -120,13 +120,18 @@ export async function createOffer(
   const offerId = newId()
   const expiresAt = new Date(Date.now() + OFFER_TTL_MS)
   const etaMinutes = requireEta(body.etaMinutes)
+  let customerId = ''
 
   try {
     await sql.begin(async (tx) => {
       const order = await ordersRepo.findByIdForUpdate(tx, orderId)
       if (!order) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+      customerId = order.customer_id
       requireOrderSearching(order)
       requirePrice(order, body.price)
+      if (order.customer_id === actor.id) {
+        throw ApiError.forbidden('You cannot offer on your own order')
+      }
 
       if (await repo.hasPendingForRider(orderId, actor.id)) {
         throw new ApiError('OFFER_ALREADY_PENDING', 409, 'You already have a pending offer')
@@ -165,7 +170,11 @@ export async function createOffer(
     throw error
   }
 
-  return loadOffer(offerId)
+  const offer = await loadOffer(offerId)
+  await publishUser(customerId, REALTIME_EVENTS.offerNew, offer, orderId)
+  await publishOrder(orderId, REALTIME_EVENTS.offerNew, offer, orderId)
+  await enqueue(sql, 'notify.push', { userId: customerId, type: 'offer.new', orderId })
+  return offer
 }
 
 export async function listOffers(actor: OrderActor, orderId: string): Promise<Offer[]> {
@@ -174,7 +183,9 @@ export async function listOffers(actor: OrderActor, orderId: string): Promise<Of
   if (!order) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
 
   if (actor.id === order.customer_id) return repo.listForOrder(orderId)
-  if (actor.role === 'rider') return repo.listForOrder(orderId, actor.id)
+
+  const own = await repo.listForOrder(orderId, actor.id)
+  if (own.length > 0 || order.rider_id === actor.id) return own
   throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
 }
 
@@ -185,7 +196,6 @@ export async function acceptOffer(
 ): Promise<OfferAcceptance> {
   requireOrderUuid(orderId)
   requireUuid(offerId, 'Offer not found')
-  if (actor.role === 'rider') await requireApprovedRider(actor.id)
 
   let feeEntry: Awaited<ReturnType<typeof walletService.accrueFee>>['entry'] | null = null
   let riderId = ''
@@ -197,7 +207,11 @@ export async function acceptOffer(
     const offer = await repo.findForUpdate(tx, orderId, offerId)
     if (!offer) throw new ApiError('OFFER_NOT_FOUND', 404, 'Offer not found')
 
+    if (order.customer_id === offer.rider_id) {
+      throw ApiError.forbidden('You cannot accept your own order')
+    }
     requireRecipient(order, offer, actor)
+    if (offer.proposed_by === 'customer') await requireApprovedRider(actor.id)
     requireOrderSearching(order)
     requireOfferPending(offer)
 
@@ -255,6 +269,14 @@ export async function acceptOffer(
   await publishUser(orderRow.customer_id, REALTIME_EVENTS.orderConfirmed, detail, orderId)
   await publishUser(riderId, REALTIME_EVENTS.orderConfirmed, detail, orderId)
   await publishRiderFeed(REALTIME_EVENTS.requestClosed, { orderId }, orderId)
+  // The customer already knows when they accepted; tell them when the rider took their price.
+  if (actor.id !== orderRow.customer_id) {
+    await enqueue(sql, 'notify.push', {
+      userId: orderRow.customer_id,
+      type: 'order.confirmed',
+      orderId,
+    })
+  }
 
   return { order: detail, offer }
 }
@@ -298,21 +320,21 @@ export async function counterOffer(
 ): Promise<Offer> {
   requireOrderUuid(orderId)
   requireUuid(offerId, 'Offer not found')
-  if (actor.role === 'rider') {
-    await requireApprovedRider(actor.id)
-    await walletService.assertCanGoOnline(actor.id)
-  }
 
   const newOfferId = newId()
   const expiresAt = new Date(Date.now() + OFFER_TTL_MS)
+  let customerId = ''
+  let riderId = ''
 
   await sql.begin(async (tx) => {
     const order = await ordersRepo.findByIdForUpdate(tx, orderId)
     if (!order) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+    customerId = order.customer_id
 
     const parent = await repo.findForUpdate(tx, orderId, offerId)
     if (!parent) throw new ApiError('OFFER_NOT_FOUND', 404, 'Offer not found')
 
+    riderId = parent.rider_id
     requireRecipient(order, parent, actor)
     requireOrderSearching(order)
     requireOfferPending(parent)
@@ -328,6 +350,13 @@ export async function counterOffer(
     }
 
     const proposedBy: OfferBy = parent.proposed_by === 'rider' ? 'customer' : 'rider'
+    if (proposedBy === 'rider') {
+      if (order.customer_id === parent.rider_id) {
+        throw ApiError.forbidden('You cannot offer on your own order')
+      }
+      await requireApprovedRider(actor.id)
+      await walletService.assertCanGoOnline(actor.id)
+    }
     const etaMinutes = proposedBy === 'rider' ? requireEta(body.etaMinutes) : null
 
     await repo.markStatus(tx, offerId, 'countered')
@@ -365,7 +394,19 @@ export async function counterOffer(
     )
   })
 
-  return loadOffer(newOfferId)
+  const offer = await loadOffer(newOfferId)
+  // Both sides refresh: the other party sees the counter, the sender sees theirs land.
+  await publishUser(customerId, REALTIME_EVENTS.offerCountered, offer, orderId)
+  await publishUser(riderId, REALTIME_EVENTS.offerCountered, offer, orderId)
+  await publishOrder(orderId, REALTIME_EVENTS.offerCountered, offer, orderId)
+  if (offer.proposedBy === 'customer') {
+    await enqueue(sql, 'notify.push', {
+      userId: riderId,
+      type: 'offer.countered',
+      orderId,
+    })
+  }
+  return offer
 }
 
 export async function withdrawOffer(

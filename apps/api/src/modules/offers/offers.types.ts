@@ -14,6 +14,8 @@ export interface CounterOfferBody {
 export interface OfferRiderSummary {
   id: string
   fullName: string | null
+  // Present only on the accepted offer, so the customer can call their rider.
+  phone: string | null
   avatarUrl: string | null
   ratingAvg: number
   ratingCount: number
