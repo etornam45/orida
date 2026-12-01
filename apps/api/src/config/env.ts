@@ -44,12 +44,18 @@ const envSchema = z.object({
     .default(10 * 1024 * 1024),
   SMS_PROVIDER: z.enum(['dev', 'hubtel', 'arkesel', 'mnotify']).default('dev'),
   SMS_SENDER_ID: z.string().default('Orida'),
+  ARKESEL_API_KEY: z.string().optional(),
+  MNOTIFY_API_KEY: z.string().optional(),
+  HUBTEL_SMS_CLIENT_ID: z.string().optional(),
+  HUBTEL_SMS_CLIENT_SECRET: z.string().optional(),
   PAYMENT_PROVIDER: z.enum(['dev', 'paystack', 'hubtel']).default('dev'),
   PAYSTACK_SECRET_KEY: z.string().optional(),
   PAYSTACK_WEBHOOK_SECRET: z.string().optional(),
   HUBTEL_CLIENT_ID: z.string().optional(),
   HUBTEL_CLIENT_SECRET: z.string().optional(),
   HUBTEL_MERCHANT_ACCOUNT: z.string().optional(),
+  // Public URL Hubtel posts payment results to, e.g. https://api.example.com/v1/webhooks/hubtel
+  HUBTEL_CALLBACK_URL: z.string().optional(),
   GOOGLE_MAPS_API_KEY: z.string().optional(),
   GOOGLE_GEO_DAILY_CAP: z.coerce.number().int().positive().default(1_000),
   EXPO_ACCESS_TOKEN: z.string().optional(),
@@ -83,6 +89,20 @@ function loadEnv(): Env {
     if (parsed.data.SMS_PROVIDER === 'dev') {
       throw new Error('SMS_PROVIDER=dev is not allowed in production')
     }
+    if (parsed.data.SMS_PROVIDER === 'arkesel' && !parsed.data.ARKESEL_API_KEY) {
+      throw new Error('ARKESEL_API_KEY is required when SMS_PROVIDER=arkesel')
+    }
+    if (parsed.data.SMS_PROVIDER === 'mnotify' && !parsed.data.MNOTIFY_API_KEY) {
+      throw new Error('MNOTIFY_API_KEY is required when SMS_PROVIDER=mnotify')
+    }
+    if (
+      parsed.data.SMS_PROVIDER === 'hubtel' &&
+      !(parsed.data.HUBTEL_SMS_CLIENT_ID ?? parsed.data.HUBTEL_CLIENT_ID)
+    ) {
+      throw new Error(
+        'HUBTEL_SMS_CLIENT_ID or HUBTEL_CLIENT_ID is required when SMS_PROVIDER=hubtel',
+      )
+    }
     if (parsed.data.PAYMENT_PROVIDER === 'dev') {
       throw new Error('PAYMENT_PROVIDER=dev is not allowed in production')
     }
@@ -91,6 +111,16 @@ function loadEnv(): Env {
     }
     if (parsed.data.PAYMENT_PROVIDER === 'hubtel' && !parsed.data.HUBTEL_CLIENT_ID) {
       throw new Error('HUBTEL_CLIENT_ID is required when PAYMENT_PROVIDER=hubtel')
+    }
+    if (
+      parsed.data.PAYMENT_PROVIDER === 'hubtel' &&
+      (!parsed.data.HUBTEL_CLIENT_SECRET ||
+        !parsed.data.HUBTEL_MERCHANT_ACCOUNT ||
+        !parsed.data.HUBTEL_CALLBACK_URL)
+    ) {
+      throw new Error(
+        'HUBTEL_CLIENT_SECRET, HUBTEL_MERCHANT_ACCOUNT and HUBTEL_CALLBACK_URL are required when PAYMENT_PROVIDER=hubtel',
+      )
     }
   }
 

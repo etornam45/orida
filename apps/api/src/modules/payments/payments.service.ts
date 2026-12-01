@@ -92,7 +92,11 @@ export async function initiateTopup(
 
   const provider = getPaymentProvider()
   const topupId = newId()
-  const providerRef = `top_${riderId}_${topupId.replaceAll('-', '')}`
+  // Hubtel limits its client reference to 32 characters, which is the top-up id without dashes.
+  const providerRef =
+    provider.name === 'hubtel'
+      ? topupId.replaceAll('-', '')
+      : `top_${riderId}_${topupId.replaceAll('-', '')}`
 
   const begun = await sql.begin(async (tx) => {
     const result = await beginIdempotency(tx, {
