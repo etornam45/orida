@@ -10,3 +10,6 @@ coverage/
 apps/*/node_modules/
 apps/*/.expo/
 apps/*/dist/
+
+ios
+android

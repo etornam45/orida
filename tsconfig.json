@@ -12,13 +12,21 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
+    "jsx": "react-jsx",
     "types": ["bun"],
     "paths": {
       "@orida/shared": ["./packages/shared/src/index.ts"],
       "@orida/shared/*": ["./packages/shared/src/*"],
-      "@orida/api-client": ["./packages/api-client/src/index.ts"]
+      "@orida/api-client": ["./packages/api-client/src/index.ts"],
+      "@/*": ["./apps/mobile/src/*"]
     }
   },
-  "include": ["apps/api/**/*.ts", "packages/**/*.ts", "packages/**/*.tsx"],
+  "include": [
+    "apps/api/**/*.ts",
+    "apps/mobile/**/*.ts",
+    "apps/mobile/**/*.tsx",
+    "packages/**/*.ts",
+    "packages/**/*.tsx"
+  ],
   "exclude": ["node_modules", "**/node_modules", "**/dist", "**/build"]
 }
