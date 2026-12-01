@@ -38,6 +38,7 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   WEBHOOK_SIGNATURE_INVALID: 'Webhook signature could not be verified.',
   WEBHOOK_EVENT_INVALID: 'Webhook event is invalid.',
   ORDER_ACTIVE_LIMIT_REACHED: 'You already have an active order.',
+  CUSTOMER_ORDER_ACTIVE: 'Finish or cancel your order before going online.',
   ORDER_NOT_ASSIGNED: 'This order is not assigned to you.',
   ORDER_CANCEL_WINDOW_CLOSED: 'The cancellation window for this order has closed.',
   CONTACT_NOT_AVAILABLE: 'Contact details are only available after confirmation.',

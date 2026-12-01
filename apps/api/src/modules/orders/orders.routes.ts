@@ -1,7 +1,7 @@
 import { ApiError } from '@orida/shared'
 import { Elysia, t } from 'elysia'
 import { checkRateLimit } from '../../lib/rate-limit'
-import { auth } from '../../plugins/auth'
+import { auth, memberRoles } from '../../plugins/auth'
 import * as service from './orders.service'
 
 function limit(key: string, max: number, windowMs: number): void {
@@ -38,13 +38,13 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       return service.createOrder(user.id, body)
     },
     {
-      auth: ['customer'],
+      auth: memberRoles,
       body: t.Object({
         pickup: point,
         dropoff: point,
         packageSize: t.Union([t.Literal('small'), t.Literal('medium'), t.Literal('large')]),
         pickupContact: t.Optional(t.String({ maxLength: 24 })),
-        receiverName: t.String({ minLength: 1, maxLength: 120 }),
+        receiverName: t.Optional(t.String({ maxLength: 120 })),
         receiverPhone: t.String({ minLength: 6, maxLength: 24 }),
         packageNote: t.Optional(t.Union([t.String({ maxLength: 500 }), t.Null()])),
         pickupAccuracy: t.Optional(
@@ -65,7 +65,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       return service.cancelOrder(user, params.id, body.reason ?? null)
     },
     {
-      auth: ['customer'],
+      auth: memberRoles,
       params: orderParams,
       body: t.Object({
         reason: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
@@ -87,7 +87,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       return service.markPickedUp(user, params.id, body?.photoKey ?? null)
     },
     {
-      auth: ['rider'],
+      auth: memberRoles,
       params: orderParams,
       body: t.Optional(
         t.Object({ photoKey: t.Optional(t.Union([t.String({ maxLength: 500 }), t.Null()])) }),
@@ -103,7 +103,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       return service.markDelivered(user, params.id, code, body.photoKey ?? null)
     },
     {
-      auth: ['rider'],
+      auth: memberRoles,
       params: orderParams,
       body: t.Object({
         deliveryCode: t.Optional(t.String({ minLength: 6, maxLength: 6 })),
@@ -127,7 +127,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       return service.raisePrice(user, params.id, body.price)
     },
     {
-      auth: ['customer'],
+      auth: memberRoles,
       params: orderParams,
       body: t.Object({ price: t.Numeric({ minimum: 1, maximum: 1_000_000 }) }),
     },
@@ -165,7 +165,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       limit(`orders:accept:${user.id}`, 60, 60_000)
       return service.acceptFixedPrice(user, params.id)
     },
-    { auth: ['rider'], params: orderParams },
+    { auth: memberRoles, params: orderParams },
   )
   .put(
     '/:id/pickup-pin',
@@ -174,7 +174,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       return service.setPickupPin(user, params.id, body.lat, body.lng)
     },
     {
-      auth: ['rider'],
+      auth: memberRoles,
       params: orderParams,
       body: t.Object({
         lat: t.Numeric({ minimum: -90, maximum: 90 }),
@@ -189,7 +189,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       return service.riderCancel(user, params.id, body.reason)
     },
     {
-      auth: ['rider'],
+      auth: memberRoles,
       params: orderParams,
       body: t.Object({ reason: t.String({ minLength: 3, maxLength: 500 }) }),
     },
@@ -201,6 +201,7 @@ export const myOrderRoutes = new Elysia({ prefix: '/me/orders' })
     auth: true,
     query: t.Object({
       status: t.Optional(orderStatus),
+      scope: t.Optional(t.Union([t.Literal('sent'), t.Literal('jobs')])),
       before: t.Optional(t.String({ maxLength: 40 })),
       limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50 })),
     }),
@@ -213,7 +214,7 @@ export const riderOrderRoutes = new Elysia({ prefix: '/rider/orders' }).use(auth
     return service.listAvailableOrders(user, query)
   },
   {
-    auth: ['rider'],
+    auth: memberRoles,
     query: t.Object({
       lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
       lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),

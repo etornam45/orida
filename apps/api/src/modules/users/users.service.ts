@@ -3,7 +3,8 @@ import { eq, sql } from 'drizzle-orm'
 import { db } from '../../db/client'
 import { refreshTokens, users } from '../../db/schema'
 import { toPublicUser } from '../auth/auth.service'
-import type { PublicUser } from '../auth/auth.types'
+import type { MeUser, PublicUser } from '../auth/auth.types'
+import * as ridersRepo from '../riders/riders.repo'
 
 async function requireUser(id: string) {
   const [row] = await db.select().from(users).where(eq(users.id, id)).limit(1)
@@ -11,8 +12,13 @@ async function requireUser(id: string) {
   return row
 }
 
-export async function getMe(id: string): Promise<PublicUser> {
-  return toPublicUser(await requireUser(id))
+export async function getMe(id: string): Promise<MeUser> {
+  const user = await requireUser(id)
+  const profile = await ridersRepo.findProfile(id)
+  return {
+    ...toPublicUser(user),
+    rider: profile ? { status: profile.status, isOnline: profile.isOnline } : null,
+  }
 }
 
 export interface UpdateMeInput {

@@ -261,14 +261,16 @@ describe('orders: rider discovery', () => {
     expect(feed.body[0].id).toBe(order.id)
     expect(feed.body[0].pickupDistanceM).toBeLessThan(100)
     expect(feed.body[0].hasPendingOffer).toBe(false)
+    expect(feed.body[0].pendingOfferId).toBeNull()
     expect(feed.body[0].receiverPhone).toBeUndefined()
     expect(feed.body[0].deliveryCode).toBeUndefined()
 
-    await createRiderOffer(order.id, rider.token)
+    const offer = await createRiderOffer(order.id, rider.token)
     const withOffer = await apiRequest('/v1/rider/orders/available', {
       token: rider.token,
     })
     expect(withOffer.body[0].hasPendingOffer).toBe(true)
+    expect(withOffer.body[0].pendingOfferId).toBe(offer.id)
   })
 
   it('filters by discovery radius and rejects a missing location', async () => {

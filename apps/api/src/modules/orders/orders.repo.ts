@@ -87,6 +87,10 @@ export interface AvailableOrderRow {
   search_expires_at: Date | string
   created_at: Date | string
   has_pending_offer: boolean
+  pending_offer_id: string | null
+  counter_offer_id: string | null
+  counter_price: number | string | null
+  counter_expires_at: Date | string | null
 }
 
 const ORDER_FIELDS = sql`
@@ -200,6 +204,15 @@ export function toAvailableOrder(row: AvailableOrderRow): AvailableOrder {
     searchExpiresAt: toIso(row.search_expires_at),
     createdAt: toIso(row.created_at),
     hasPendingOffer: row.has_pending_offer,
+    pendingOfferId: row.pending_offer_id,
+    counter:
+      row.counter_offer_id && row.counter_price !== null && row.counter_expires_at !== null
+        ? {
+            offerId: row.counter_offer_id,
+            price: Number(row.counter_price),
+            expiresAt: toIso(row.counter_expires_at),
+          }
+        : null,
   }
 }
 
@@ -363,16 +376,24 @@ export async function listAvailableForRider(input: {
       o.proposed_price,
       o.search_expires_at,
       o.created_at,
-      EXISTS (
-        SELECT 1
-        FROM offers p
-        WHERE p.order_id = o.id
-          AND p.rider_id = ${input.riderId}
-          AND p.status = 'pending'
-      ) AS has_pending_offer
+      COALESCE(po.proposed_by = 'rider', false) AS has_pending_offer,
+      CASE WHEN po.proposed_by = 'rider' THEN po.id END AS pending_offer_id,
+      CASE WHEN po.proposed_by = 'customer' THEN po.id END AS counter_offer_id,
+      CASE WHEN po.proposed_by = 'customer' THEN po.price END AS counter_price,
+      CASE WHEN po.proposed_by = 'customer' THEN po.expires_at END AS counter_expires_at
     FROM orders o
+    LEFT JOIN LATERAL (
+      SELECT p.id, p.proposed_by, p.price, p.expires_at
+      FROM offers p
+      WHERE p.order_id = o.id
+        AND p.rider_id = ${input.riderId}
+        AND p.status = 'pending'
+        AND p.expires_at > now()
+      LIMIT 1
+    ) po ON true
     WHERE o.status = 'searching'
       AND o.search_expires_at > now()
+      AND o.customer_id <> ${input.riderId}
       AND ST_DWithin(
         o.pickup_point,
         ST_SetSRID(ST_MakePoint(${input.lng}, ${input.lat}), 4326)::geography,
@@ -511,6 +532,16 @@ export async function incrementRiderCompleted(tx: Tx, riderId: string): Promise<
 
 export async function countActiveForCustomer(tx: Tx, customerId: string): Promise<number> {
   const [row] = await tx<{ count: number | string }[]>`
+    SELECT count(*) AS count
+    FROM orders
+    WHERE customer_id = ${customerId}
+      AND status IN ('searching', 'confirmed', 'in_transit')
+  `
+  return Number(row?.count ?? 0)
+}
+
+export async function countOpenForCustomer(customerId: string): Promise<number> {
+  const [row] = await sql<{ count: number | string }[]>`
     SELECT count(*) AS count
     FROM orders
     WHERE customer_id = ${customerId}

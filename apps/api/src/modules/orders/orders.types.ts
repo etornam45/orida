@@ -12,7 +12,7 @@ export interface CreateOrderBody {
   dropoff: QuotePointInput
   packageSize: PackageSize
   pickupContact?: string
-  receiverName: string
+  receiverName?: string
   receiverPhone: string
   packageNote?: string | null
   pickupAccuracy?: PickupAccuracy
@@ -89,10 +89,15 @@ export interface AvailableOrder {
   searchExpiresAt: string
   createdAt: string
   hasPendingOffer: boolean
+  // This rider's own pending offer, which they can withdraw.
+  pendingOfferId: string | null
+  // The customer's counter to this rider's offer, waiting for the rider to answer.
+  counter: { offerId: string; price: number; expiresAt: string } | null
 }
 
 export interface ListOrdersQuery {
   status?: OrderStatus
+  scope?: 'sent' | 'jobs'
   before?: string
   limit?: number
 }

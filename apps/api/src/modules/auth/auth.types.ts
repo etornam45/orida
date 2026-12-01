@@ -1,4 +1,4 @@
-import type { UserRole } from '@orida/shared'
+import type { RiderStatus, UserRole } from '@orida/shared'
 
 export interface PublicUser {
   id: string
@@ -12,6 +12,15 @@ export interface PublicUser {
   ratingCount: number
   isBlocked: boolean
   createdAt: string
+}
+
+export interface RiderSummary {
+  status: RiderStatus
+  isOnline: boolean
+}
+
+export interface MeUser extends PublicUser {
+  rider: RiderSummary | null
 }
 
 export interface AuthTokens {

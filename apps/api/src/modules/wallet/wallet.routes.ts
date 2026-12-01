@@ -5,7 +5,7 @@ import { requireIdempotencyKey } from '../../lib/idempotency'
 import { isUuid } from '../../lib/ids'
 import { checkRateLimit } from '../../lib/rate-limit'
 import { newId } from '../../lib/tokens'
-import { auth } from '../../plugins/auth'
+import { auth, memberRoles } from '../../plugins/auth'
 import * as paymentsService from '../payments/payments.service'
 import * as service from './wallet.service'
 
@@ -29,7 +29,7 @@ const adjustType = t.Union([t.Literal('bonus'), t.Literal('penalty'), t.Literal(
 
 export const walletRoutes = new Elysia({ prefix: '/rider/wallet' })
   .use(auth)
-  .get('/', ({ user }) => service.getWallet(user.id), { auth: ['rider'] })
+  .get('/', ({ user }) => service.getWallet(user.id), { auth: memberRoles })
   .get(
     '/ledger',
     async ({ user, query }) => {
@@ -43,7 +43,7 @@ export const walletRoutes = new Elysia({ prefix: '/rider/wallet' })
       return { entries, nextCursor }
     },
     {
-      auth: ['rider'],
+      auth: memberRoles,
       query: t.Object({
         beforeId: t.Optional(t.Numeric({ minimum: 1 })),
         limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50 })),
@@ -65,7 +65,7 @@ export const walletRoutes = new Elysia({ prefix: '/rider/wallet' })
       })
     },
     {
-      auth: ['rider'],
+      auth: memberRoles,
       body: t.Object({
         amount: t.Numeric({ minimum: 1, maximum: 1_000_000 }),
         network,
@@ -79,7 +79,7 @@ export const walletRoutes = new Elysia({ prefix: '/rider/wallet' })
       requireUuid(params.id)
       return paymentsService.getTopup(user.id, params.id)
     },
-    { auth: ['rider'], params: t.Object({ id: t.String({ maxLength: 36 }) }) },
+    { auth: memberRoles, params: t.Object({ id: t.String({ maxLength: 36 }) }) },
   )
 
 export const adminWalletRoutes = new Elysia({ prefix: '/admin/riders' })

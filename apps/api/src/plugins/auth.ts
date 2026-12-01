@@ -9,6 +9,9 @@ export interface AuthUser {
   sid: string | undefined
 }
 
+/** Any signed-in account that is not staff. A rider is a profile, not a role. */
+export const memberRoles: UserRole[] = ['customer', 'rider']
+
 export const auth = new Elysia({ name: 'auth' })
   .use(jwt({ name: 'jwt', secret: env.JWT_SECRET }))
   .macro({

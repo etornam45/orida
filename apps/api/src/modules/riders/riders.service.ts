@@ -1,5 +1,6 @@
 import { ApiError, type DocType } from '@orida/shared'
 import { sql } from '../../db/client'
+import * as ordersRepo from '../orders/orders.repo'
 import * as walletRepo from '../wallet/wallet.repo'
 import * as walletService from '../wallet/wallet.service'
 import * as repo from './riders.repo'
@@ -25,7 +26,6 @@ export async function apply(userId: string, input: ApplyInput) {
 
   await sql.begin(async (tx) => {
     await repo.updateFullName(tx, userId, input.fullName)
-    await repo.setRiderRole(tx, userId)
     await repo.upsertProfile(tx, { userId, status: 'pending' })
     await repo.upsertVehicle(tx, {
       riderId: userId,
@@ -82,6 +82,14 @@ export async function setPresence(
   }
 
   if (input.online) {
+    const activeAsCustomer = await ordersRepo.countOpenForCustomer(userId)
+    if (activeAsCustomer > 0) {
+      throw new ApiError(
+        'CUSTOMER_ORDER_ACTIVE',
+        409,
+        'Finish or cancel your order before going online',
+      )
+    }
     await walletService.assertCanGoOnline(userId)
     if (
       input.lat === undefined &&

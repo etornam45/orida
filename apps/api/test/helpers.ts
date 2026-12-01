@@ -118,8 +118,7 @@ export async function loginAsRider(
 
   await sql`
     UPDATE users
-    SET role = 'rider'::user_role,
-        full_name = COALESCE(full_name, 'Test Rider'),
+    SET full_name = COALESCE(full_name, 'Test Rider'),
         updated_at = now()
     WHERE id = ${session.user.id}
   `

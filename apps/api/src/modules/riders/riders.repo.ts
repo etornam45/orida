@@ -94,14 +94,6 @@ export async function updateFullName(tx: Tx, userId: string, fullName: string): 
   `
 }
 
-export async function setRiderRole(tx: Tx, userId: string): Promise<void> {
-  await tx`
-    UPDATE users
-    SET role = 'rider'::user_role, updated_at = now()
-    WHERE id = ${userId} AND role <> 'rider'
-  `
-}
-
 export async function upsertVehicle(
   tx: Tx,
   input: {
@@ -313,11 +305,12 @@ export async function earnings(riderId: string): Promise<{
       count(*) AS completed_count,
       COALESCE(SUM(agreed_price), 0) AS cash_collected,
       COALESCE(SUM(platform_fee), 0) AS platform_fees,
-      count(*) FILTER (WHERE completed_at >= date_trunc('day', now())) AS today_count,
-      count(*) FILTER (WHERE completed_at >= now() - interval '7 days') AS week_count
+      count(*) FILTER (WHERE delivered_at >= date_trunc('day', now())) AS today_count,
+      count(*) FILTER (WHERE delivered_at >= now() - interval '7 days') AS week_count
     FROM orders
     WHERE rider_id = ${riderId}
-      AND status = 'completed'
+      -- Delivered is when the rider's work ends; the customer rating only moves it to completed.
+      AND status IN ('delivered', 'completed')
   `
   return {
     completedCount: Number(row?.completed_count ?? 0),

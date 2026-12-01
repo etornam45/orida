@@ -1,7 +1,7 @@
 import { ApiError } from '@orida/shared'
 import { Elysia, t } from 'elysia'
 import { checkRateLimit } from '../../lib/rate-limit'
-import { auth } from '../../plugins/auth'
+import { auth, memberRoles } from '../../plugins/auth'
 import * as service from './offers.service'
 
 function limit(key: string, max: number, windowMs: number): void {
@@ -25,7 +25,7 @@ export const offerRoutes = new Elysia({ prefix: '/orders' })
       return service.createOffer(user, routeParams.id, body)
     },
     {
-      auth: ['rider'],
+      auth: memberRoles,
       params: orderParams,
       body: t.Object({
         price: t.Numeric({ minimum: 1, maximum: 1_000_000 }),

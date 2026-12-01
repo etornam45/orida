@@ -131,8 +131,7 @@ export async function createOrder(userId: string, body: CreateOrderBody): Promis
   const userPhone = await repo.findUserPhone(userId)
   const pickupContact = requirePhone(body.pickupContact ?? userPhone ?? '', 'pickupContact')
   const receiverPhone = requirePhone(body.receiverPhone, 'receiverPhone')
-  const receiverName = body.receiverName.trim()
-  if (!receiverName) throw ApiError.validation('receiverName is required')
+  const receiverName = body.receiverName?.trim() ?? ''
 
   const packageNote = body.packageNote?.trim() || null
   const pickupAccuracy = body.pickupAccuracy ?? 'exact'
@@ -147,6 +146,11 @@ export async function createOrder(userId: string, body: CreateOrderBody): Promis
     const shortCode = generateOrderShortCode()
     try {
       created = await sql.begin(async (tx) => {
+        const activeJobs = await repo.countActiveForRider(tx, userId)
+        if (activeJobs > 0) {
+          throw new ApiError('RIDER_BUSY', 409, 'You already have an active delivery')
+        }
+
         const activeCount = await repo.countActiveForCustomer(tx, userId)
         if (activeCount >= MAX_ACTIVE_ORDERS_PER_USER) {
           throw new ApiError(
@@ -274,7 +278,7 @@ export async function listMyOrders(
   const before = parseBefore(query.before)
   const filter = { status: query.status, before, limit }
   const rows =
-    actor.role === 'rider'
+    (query.scope ?? 'sent') === 'jobs'
       ? await repo.listForRider(actor.id, filter)
       : await repo.listForCustomer(actor.id, filter)
   return rows.map(repo.toOrderSummary)
@@ -436,7 +440,26 @@ export async function markPickedUp(
     return updated
   })
 
-  return repo.toOrderDetail(row)
+  const detail = repo.toOrderDetail(row)
+  await announceProgress(row, detail, 'Your package was picked up and is on its way.')
+  return detail
+}
+
+// Tells both sides over the socket and pushes the customer, who may have the app closed.
+async function announceProgress(
+  row: repo.OrderRow,
+  detail: OrderDetail,
+  customerMessage: string,
+): Promise<void> {
+  await publishOrder(row.id, REALTIME_EVENTS.orderStatus, detail, row.id)
+  await publishUser(row.customer_id, REALTIME_EVENTS.orderStatus, detail, row.id)
+  if (row.rider_id) await publishUser(row.rider_id, REALTIME_EVENTS.orderStatus, detail, row.id)
+  await enqueue(sql, 'notify.push', {
+    userId: row.customer_id,
+    type: 'order.status',
+    orderId: row.id,
+    body: customerMessage,
+  })
 }
 
 export async function markDelivered(
@@ -482,7 +505,9 @@ export async function markDelivered(
     return updated
   })
 
-  return repo.toOrderDetail(row)
+  const detail = repo.toOrderDetail(row)
+  await announceProgress(row, detail, 'Your package was delivered. Tap to rate your rider.')
+  return detail
 }
 
 export async function completeOrder(actor: OrderActor, orderId: string): Promise<OrderDetail> {
@@ -568,6 +593,9 @@ export async function acceptFixedPrice(actor: OrderActor, orderId: string): Prom
   const row = await sql.begin(async (tx) => {
     const order = await repo.findByIdForUpdate(tx, orderId)
     if (!order) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+    if (order.customer_id === actor.id) {
+      throw ApiError.forbidden('You cannot accept your own order')
+    }
     requireStatus(order, 'searching', 'This order is no longer available')
     if (!order.auto_accept) {
       throw new ApiError('OFFER_REQUIRED', 409, 'This order requires an offer')
@@ -612,6 +640,7 @@ export async function acceptFixedPrice(actor: OrderActor, orderId: string): Prom
   await publishUser(row.customer_id, REALTIME_EVENTS.orderConfirmed, detail, orderId)
   await publishUser(actor.id, REALTIME_EVENTS.orderConfirmed, detail, orderId)
   await publishRiderFeed(REALTIME_EVENTS.requestClosed, { orderId }, orderId)
+  await enqueue(sql, 'notify.push', { userId: row.customer_id, type: 'order.confirmed', orderId })
   return detail
 }
 

@@ -58,7 +58,7 @@ describe('order lifecycle: pickup', () => {
       method: 'POST',
       token: customer.token,
     })
-    expect(customerAttempt.status).toBe(403)
+    expect(customerAttempt.status).toBe(404)
 
     const pickedUp = await apiRequest(`/v1/orders/${order.id}/pickup`, {
       method: 'POST',
