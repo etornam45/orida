@@ -59,6 +59,9 @@ export const PLACES_REVERSE_MAX_RADIUS_M = 500
 
 export const SAVED_PLACES_MAX = 20
 
+// Heaviest package a rider can be asked to carry. Shown to customers when they price a trip.
+export const MAX_PACKAGE_WEIGHT_KG = 20
+
 export interface FeeTier {
   uptoM: number | null
   fee: number
@@ -67,7 +70,7 @@ export interface FeeTier {
 export const DEFAULT_FEE_TIERS: readonly FeeTier[] = [
   { uptoM: 3_000, fee: 200 },
   { uptoM: 8_000, fee: 300 },
-  { uptoM: null, fee: 400 },
+  { uptoM: 15_000, fee: 400 },
 ]
 
 export function feeForDistance(
