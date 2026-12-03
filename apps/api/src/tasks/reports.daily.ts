@@ -14,7 +14,7 @@ export const reportsDaily: TaskDef = {
     const [money] = await sql<{ fees: number; topups: number }[]>`
       SELECT
         COALESCE((SELECT sum(amount) FROM ledger_entries
-          WHERE kind = 'fee' AND created_at >= now() - interval '1 day'), 0)::int AS fees,
+          WHERE type = 'fee_accrual' AND created_at >= now() - interval '1 day'), 0)::int AS fees,
         COALESCE((SELECT sum(amount) FROM rider_topups
           WHERE status = 'succeeded' AND credited_at >= now() - interval '1 day'), 0)::int AS topups
     `
