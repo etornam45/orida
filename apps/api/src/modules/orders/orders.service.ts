@@ -375,6 +375,73 @@ export async function cancelOrder(
   return detail
 }
 
+/**
+ * Cancels an order on behalf of support. Unlike a customer cancel, it works while the order is
+ * in transit, never strikes the customer, and always gives the rider's platform fee back.
+ */
+export async function adminCancelOrder(
+  actor: OrderActor,
+  orderId: string,
+  reason: string,
+): Promise<OrderDetail> {
+  requireUuid(orderId)
+
+  const cancelReason = reason.trim()
+  if (cancelReason.length < 3) throw ApiError.validation('Give a reason for cancelling')
+
+  const outcome = await sql.begin(async (tx) => {
+    const order = await repo.findByIdForUpdate(tx, orderId)
+    if (!order) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+    if (!['searching', 'confirmed', 'in_transit'].includes(order.status)) {
+      throw new ApiError('ORDER_CANCEL_NOT_ALLOWED', 409, 'This order can no longer be cancelled', {
+        status: order.status,
+      })
+    }
+
+    const pendingOfferIds = await offersRepo.closePendingForOrder(tx, orderId, 'rejected')
+    const reversal = order.rider_id
+      ? await walletService.reverseFee(tx, {
+          orderId,
+          note: 'Cancelled by support',
+          createdBy: actor.id,
+        })
+      : null
+
+    await repo.markCancelled(tx, { orderId, cancelledBy: actor.id, reason: cancelReason })
+    await repo.insertEvent(tx, {
+      orderId,
+      actorId: actor.id,
+      type: ORDER_EVENT.cancelled,
+      data: {
+        reason: cancelReason,
+        byAdmin: true,
+        closedOffers: pendingOfferIds.length,
+        feeReversed: reversal !== null,
+      },
+    })
+
+    await cancelJob(tx, `order-expire:${orderId}`)
+    await cancelJob(tx, `order-widen:${orderId}`)
+    for (const offerId of pendingOfferIds) await cancelJob(tx, `offer-expire:${offerId}`)
+
+    const updated = await repo.findByIdForUpdate(tx, orderId)
+    if (!updated) throw new ApiError('ORDER_NOT_FOUND', 404, 'Order not found')
+    return { order: updated, reversal }
+  })
+
+  if (outcome.reversal && outcome.order.rider_id) {
+    await walletService.publishWallet(outcome.order.rider_id, outcome.reversal)
+  }
+
+  const detail = repo.toOrderDetail(outcome.order)
+  await publishOrder(orderId, REALTIME_EVENTS.orderStatus, detail, orderId)
+  await publishUser(outcome.order.customer_id, REALTIME_EVENTS.orderStatus, detail, orderId)
+  if (outcome.order.rider_id) {
+    await publishUser(outcome.order.rider_id, REALTIME_EVENTS.orderStatus, detail, orderId)
+  }
+  return detail
+}
+
 export async function rotateDeliveryCode(
   actor: OrderActor,
   orderId: string,

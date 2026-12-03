@@ -78,7 +78,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       limit(`orders:code:${user.id}`, 10, 60_000)
       return service.rotateDeliveryCode(user, params.id)
     },
-    { auth: ['customer'], params: orderParams },
+    { auth: ['customer', 'admin'], params: orderParams },
   )
   .post(
     '/:id/pickup',
@@ -118,7 +118,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       limit(`orders:complete:${user.id}`, 30, 60_000)
       return service.completeOrder(user, params.id)
     },
-    { auth: ['customer'], params: orderParams },
+    { auth: ['customer', 'admin'], params: orderParams },
   )
   .post(
     '/:id/raise-price',

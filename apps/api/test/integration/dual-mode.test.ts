@@ -98,15 +98,28 @@ describe('account model', () => {
     expect(cancelled.body.status).toBe('cancelled')
   })
 
-  it('rejects rider routes for an admin', async () => {
+  it('lets an admin send an order and apply as a rider', async () => {
     const admin = await loginAsAdmin()
-    const response = await apiRequest('/v1/rider/apply', {
+
+    const created = await apiRequest('/v1/orders', {
+      method: 'POST',
+      token: admin.token,
+      body: orderBody(),
+    })
+    expect(created.status).toBe(201)
+    expect(created.body.customerId).toBe(admin.user.id)
+
+    const applied = await apiRequest('/v1/rider/apply', {
       method: 'POST',
       token: admin.token,
       body: { fullName: 'Admin Rider', vehicle: { plateNo: 'GT-9999-26' } },
     })
-    expect(response.status).toBe(403)
-    expect(response.body.code).toBe('FORBIDDEN')
+    expect(applied.status).toBe(200)
+    expect(applied.body.profile.status).toBe('pending')
+
+    const me = await apiRequest('/v1/me', { token: admin.token })
+    expect(me.body.role).toBe('admin')
+    expect(me.body.rider).toEqual({ status: 'pending', isOnline: false })
   })
 })
 

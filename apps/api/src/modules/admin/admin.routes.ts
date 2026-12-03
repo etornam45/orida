@@ -1,15 +1,43 @@
 import { ApiError, normalizePhone, PhoneError, type UserRole } from '@orida/shared'
 import { Elysia, t } from 'elysia'
 import { sql } from '../../db/client'
+import { isUuid } from '../../lib/ids'
 import { newId } from '../../lib/tokens'
 import { auth } from '../../plugins/auth'
 import * as ordersService from '../orders/orders.service'
 
 const idParams = t.Object({ id: t.String({ maxLength: 64 }) })
-const limitQuery = t.Object({
+const pageQuery = t.Object({
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
-  before: t.Optional(t.String({ maxLength: 64 })),
+  offset: t.Optional(t.Numeric({ minimum: 0, maximum: 100_000 })),
+  q: t.Optional(t.String({ maxLength: 80 })),
 })
+const limitQuery = t.Composite([
+  pageQuery,
+  t.Object({ before: t.Optional(t.String({ maxLength: 64 })) }),
+])
+
+function likeTerm(q: string | undefined): string | null {
+  const trimmed = q?.trim()
+  return trimmed ? `%${trimmed}%` : null
+}
+
+function pageOf(query: { limit?: number; offset?: number }) {
+  return { limit: query.limit ?? 10, offset: query.offset ?? 0 }
+}
+
+/**
+ * Elysia drops CORS headers when a handler returns a raw postgres.js result, which breaks
+ * browser clients such as the admin panel. A plain array keeps them.
+ */
+async function plain<T extends object>(query: PromiseLike<T[]>): Promise<T[]> {
+  return [...(await query)]
+}
+
+/** Signs a user out everywhere. Their access token still works until it expires. */
+async function revokeSessions(userId: string): Promise<void> {
+  await sql`UPDATE refresh_tokens SET revoked_at = now() WHERE user_id = ${userId} AND revoked_at IS NULL`
+}
 
 function adminOnly() {
   return { auth: ['admin'] as UserRole[] }
@@ -20,17 +48,31 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
   .get(
     '/riders',
     async ({ query }) => {
-      const limit = query.limit ?? 50
-      return sql`
-        SELECT rp.user_id, u.full_name, u.phone_e164, rp.status, rp.is_online,
-          u.rating_avg, rp.completed_count, u.created_at
+      const { limit, offset } = pageOf(query)
+      const term = likeTerm(query.q)
+      const status = query.status ?? null
+      const before = query.before ?? null
+      const filter = sql`
         FROM rider_profiles rp
         JOIN users u ON u.id = rp.user_id
-        WHERE (${query.status ?? null}::text IS NULL OR rp.status = ${query.status ?? null})
-          AND (${query.before ?? null}::timestamptz IS NULL OR u.created_at < ${query.before ?? null}::timestamptz)
-        ORDER BY u.created_at DESC
-        LIMIT ${limit}
+        WHERE (${status}::text IS NULL OR rp.status = ${status})
+          AND (${before}::timestamptz IS NULL OR u.created_at < ${before}::timestamptz)
+          AND (
+            ${term}::text IS NULL
+            OR u.full_name ILIKE ${term}
+            OR u.phone_e164 ILIKE ${term}
+            OR replace(u.phone_e164, '+233', '0') ILIKE ${term}
+          )
       `
+      const [count] = await sql<{ total: number }[]>`SELECT count(*)::int AS total ${filter}`
+      const rows = await plain(sql`
+        SELECT rp.user_id, u.full_name, u.phone_e164, rp.status, rp.is_online,
+          u.rating_avg, rp.completed_count, u.created_at
+        ${filter}
+        ORDER BY u.created_at DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `)
+      return { rows, total: count?.total ?? 0 }
     },
     {
       ...adminOnly(),
@@ -39,6 +81,47 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
         t.Object({ status: t.Optional(t.String({ maxLength: 20 })) }),
       ]),
     },
+  )
+  .get(
+    '/riders/:id',
+    async ({ params }) => {
+      const [rider] = await sql`
+        SELECT rp.user_id, u.full_name, u.phone_e164, rp.status, rp.is_online,
+          u.rating_avg, rp.completed_count, rp.cancel_count, u.created_at,
+          rp.last_seen_at, rp.approved_at,
+          a.balance::float8 AS wallet_balance, a.credit_limit::float8 AS wallet_credit_limit,
+          a.status AS wallet_status
+        FROM rider_profiles rp
+        JOIN users u ON u.id = rp.user_id
+        LEFT JOIN rider_accounts a ON a.rider_id = rp.user_id
+        WHERE rp.user_id = ${params.id}
+      `
+      if (!rider) throw ApiError.notFound('Rider not found')
+
+      const [vehicle] = await sql`
+        SELECT plate_no, make_model, color, has_box
+        FROM vehicles WHERE rider_id = ${params.id}
+        ORDER BY plate_no LIMIT 1
+      `
+      const documents = await plain(sql`
+        SELECT id, type, verified, expires_on
+        FROM rider_documents WHERE rider_id = ${params.id}
+        ORDER BY created_at
+      `)
+      const orders = await plain(sql`
+        SELECT id, short_code, status, pickup_text, dropoff_text, created_at
+        FROM orders WHERE rider_id = ${params.id}
+        ORDER BY created_at DESC LIMIT 8
+      `)
+      const ledger = await plain(sql`
+        SELECT id, type, amount, balance_after, note, created_at
+        FROM ledger_entries WHERE rider_id = ${params.id}
+        ORDER BY id DESC LIMIT 8
+      `)
+
+      return { ...rider, vehicle: vehicle ?? null, documents, orders, ledger }
+    },
+    { ...adminOnly(), params: idParams },
   )
   .post(
     '/riders/:id/approve',
@@ -141,19 +224,196 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
   )
   .get(
+    '/users',
+    async ({ query }) => {
+      const { limit, offset } = pageOf(query)
+      const term = likeTerm(query.q)
+      const role = query.role ?? null
+      const blocked = query.blocked === 'yes' ? true : query.blocked === 'no' ? false : null
+      const filter = sql`
+        FROM users u
+        WHERE (${role}::text IS NULL OR u.role::text = ${role})
+          AND (${blocked}::boolean IS NULL OR u.is_blocked = ${blocked}::boolean)
+          AND (
+            ${term}::text IS NULL
+            OR u.full_name ILIKE ${term}
+            OR u.phone_e164 ILIKE ${term}
+            OR replace(u.phone_e164, '+233', '0') ILIKE ${term}
+          )
+      `
+      const [count] = await sql<{ total: number }[]>`SELECT count(*)::int AS total ${filter}`
+      const rows = await plain(sql`
+        SELECT u.id, u.full_name, u.phone_e164, u.role, u.is_blocked, u.rating_avg,
+          u.signup_channel, u.created_at,
+          EXISTS (SELECT 1 FROM rider_profiles rp WHERE rp.user_id = u.id) AS is_rider
+        ${filter}
+        ORDER BY u.created_at DESC, u.id
+        LIMIT ${limit} OFFSET ${offset}
+      `)
+      return { rows, total: count?.total ?? 0 }
+    },
+    {
+      ...adminOnly(),
+      query: t.Composite([
+        pageQuery,
+        t.Object({
+          role: t.Optional(t.Union([t.Literal('customer'), t.Literal('admin')])),
+          blocked: t.Optional(t.Union([t.Literal('yes'), t.Literal('no')])),
+        }),
+      ]),
+    },
+  )
+  .get(
+    '/users/:id',
+    async ({ params }) => {
+      if (!isUuid(params.id)) throw ApiError.notFound('User not found')
+      const [user] = await sql`
+        SELECT u.id, u.full_name, u.phone_e164, u.role, u.is_blocked, u.blocked_until,
+          u.blocked_reason, u.strike_count, u.rating_avg, u.rating_count, u.signup_channel,
+          u.language, u.created_at,
+          rp.status AS rider_status
+        FROM users u
+        LEFT JOIN rider_profiles rp ON rp.user_id = u.id
+        WHERE u.id = ${params.id}
+      `
+      if (!user) throw ApiError.notFound('User not found')
+
+      const [counts] = await sql`
+        SELECT count(*)::int AS sent,
+          count(*) FILTER (WHERE status IN ('delivered','completed'))::int AS delivered,
+          count(*) FILTER (WHERE status = 'cancelled')::int AS cancelled
+        FROM orders WHERE customer_id = ${params.id}
+      `
+      const orders = await plain(sql`
+        SELECT id, short_code, status, pickup_text, dropoff_text, created_at
+        FROM orders WHERE customer_id = ${params.id}
+        ORDER BY created_at DESC LIMIT 8
+      `)
+
+      return { ...user, counts, orders }
+    },
+    { ...adminOnly(), params: idParams },
+  )
+  .patch(
+    '/users/:id',
+    async ({ params, body, user }) => {
+      if (!isUuid(params.id)) throw ApiError.notFound('User not found')
+      if (body.role && params.id === user.id) {
+        throw ApiError.forbidden('You cannot change your own role')
+      }
+      const fullName = body.fullName === undefined ? null : body.fullName.trim()
+      if (fullName !== null && fullName.length < 2) {
+        throw ApiError.validation('Name must be at least 2 characters')
+      }
+      if (fullName === null && !body.role) throw ApiError.validation('Nothing to update')
+
+      const rows = await sql`
+        UPDATE users SET
+          full_name = COALESCE(${fullName}::text, full_name),
+          role = COALESCE(${body.role ?? null}::user_role, role),
+          updated_at = now()
+        WHERE id = ${params.id}
+        RETURNING id, full_name, role
+      `
+      if (!rows[0]) throw ApiError.notFound('User not found')
+      // A new role only reaches the app when the access token is renewed, so end the sessions.
+      if (body.role) await revokeSessions(params.id)
+      return rows[0]
+    },
+    {
+      ...adminOnly(),
+      params: idParams,
+      body: t.Object({
+        fullName: t.Optional(t.String({ maxLength: 120 })),
+        role: t.Optional(t.Union([t.Literal('customer'), t.Literal('admin')])),
+      }),
+    },
+  )
+  .post(
+    '/users/:id/block',
+    async ({ params, body, user }) => {
+      if (!isUuid(params.id)) throw ApiError.notFound('User not found')
+      if (params.id === user.id) throw ApiError.forbidden('You cannot block your own account')
+      const reason = body.reason.trim()
+      if (reason.length < 3) throw ApiError.validation('Give a reason for blocking')
+
+      const rows = await sql`
+        UPDATE users
+        SET is_blocked = true, blocked_reason = ${reason}, updated_at = now()
+        WHERE id = ${params.id}
+        RETURNING id, is_blocked
+      `
+      if (!rows[0]) throw ApiError.notFound('User not found')
+      await revokeSessions(params.id)
+      return rows[0]
+    },
+    {
+      ...adminOnly(),
+      params: idParams,
+      body: t.Object({ reason: t.String({ minLength: 3, maxLength: 500 }) }),
+    },
+  )
+  .post(
+    '/users/:id/unblock',
+    async ({ params }) => {
+      if (!isUuid(params.id)) throw ApiError.notFound('User not found')
+      const rows = await sql`
+        UPDATE users
+        SET is_blocked = false, blocked_until = NULL, blocked_reason = NULL, updated_at = now()
+        WHERE id = ${params.id}
+        RETURNING id, is_blocked
+      `
+      if (!rows[0]) throw ApiError.notFound('User not found')
+      return rows[0]
+    },
+    { ...adminOnly(), params: idParams },
+  )
+  .post(
+    '/orders/:id/cancel',
+    async ({ params, body, user }) => {
+      const detail = await ordersService.adminCancelOrder(user, params.id, body.reason)
+      return { id: detail.id, status: detail.status }
+    },
+    {
+      ...adminOnly(),
+      params: idParams,
+      body: t.Object({ reason: t.String({ minLength: 3, maxLength: 500 }) }),
+    },
+  )
+  .get(
     '/orders',
     async ({ query }) => {
-      const limit = query.limit ?? 50
-      return sql`
+      const { limit, offset } = pageOf(query)
+      const term = likeTerm(query.q)
+      const status = query.status ?? null
+      const before = query.before ?? null
+      const filter = sql`
+        FROM orders o
+        LEFT JOIN users cu ON cu.id = o.customer_id
+        LEFT JOIN users ru ON ru.id = o.rider_id
+        WHERE (${status}::text IS NULL OR o.status = ${status})
+          AND (${before}::timestamptz IS NULL OR o.created_at < ${before}::timestamptz)
+          AND (
+            ${term}::text IS NULL
+            OR o.short_code ILIKE ${term}
+            OR o.pickup_text ILIKE ${term}
+            OR o.dropoff_text ILIKE ${term}
+            OR cu.full_name ILIKE ${term}
+            OR ru.full_name ILIKE ${term}
+          )
+      `
+      const [count] = await sql<{ total: number }[]>`SELECT count(*)::int AS total ${filter}`
+      const rows = await plain(sql`
         SELECT o.id, o.short_code, o.status, o.channel, o.pickup_text, o.dropoff_text,
           o.distance_m, o.proposed_price, o.agreed_price, o.platform_fee,
-          o.customer_id, o.rider_id, o.created_at, o.confirmed_at, o.delivered_at
-        FROM orders o
-        WHERE (${query.status ?? null}::text IS NULL OR o.status = ${query.status ?? null})
-          AND (${query.before ?? null}::timestamptz IS NULL OR o.created_at < ${query.before ?? null}::timestamptz)
+          o.customer_id, cu.full_name AS customer_name, cu.phone_e164 AS customer_phone,
+          o.rider_id, ru.full_name AS rider_name,
+          o.created_at, o.confirmed_at, o.delivered_at
+        ${filter}
         ORDER BY o.created_at DESC
-        LIMIT ${limit}
-      `
+        LIMIT ${limit} OFFSET ${offset}
+      `)
+      return { rows, total: count?.total ?? 0 }
     },
     {
       ...adminOnly(),
@@ -166,22 +426,34 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
   .get(
     '/disputes',
     async ({ query }) => {
-      const limit = query.limit ?? 50
-      return sql`
-        SELECT d.*, o.short_code
+      const { limit, offset } = pageOf(query)
+      const term = likeTerm(query.q)
+      const status = query.status ?? null
+      const filter = sql`
         FROM disputes d
         JOIN orders o ON o.id = d.order_id
-        WHERE (${query.status ?? null}::text IS NULL OR d.status = ${query.status ?? null})
-        ORDER BY d.created_at DESC
-        LIMIT ${limit}
+        WHERE (${status}::text IS NULL OR d.status = ${status})
+          AND (
+            ${term}::text IS NULL
+            OR o.short_code ILIKE ${term}
+            OR d.reason ILIKE ${term}
+          )
       `
+      const [count] = await sql<{ total: number }[]>`SELECT count(*)::int AS total ${filter}`
+      const rows = await plain(sql`
+        SELECT d.*, o.short_code
+        ${filter}
+        ORDER BY d.created_at DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `)
+      return { rows, total: count?.total ?? 0 }
     },
     {
       ...adminOnly(),
-      query: t.Object({
-        status: t.Optional(t.String({ maxLength: 20 })),
-        limit: t.Optional(t.Numeric()),
-      }),
+      query: t.Composite([
+        pageQuery,
+        t.Object({ status: t.Optional(t.String({ maxLength: 20 })) }),
+      ]),
     },
   )
   .post(
@@ -209,42 +481,67 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
   .get(
     '/ledger',
     async ({ query }) => {
-      const limit = query.limit ?? 100
-      return sql`
-        SELECT le.*, u.full_name
+      const { limit, offset } = pageOf(query)
+      const term = likeTerm(query.q)
+      const riderId = query.riderId ?? null
+      const filter = sql`
         FROM ledger_entries le
         LEFT JOIN users u ON u.id = le.rider_id
-        WHERE (${query.riderId ?? null}::uuid IS NULL OR le.rider_id = ${query.riderId ?? null}::uuid)
-        ORDER BY le.id DESC
-        LIMIT ${limit}
+        WHERE (${riderId}::uuid IS NULL OR le.rider_id = ${riderId}::uuid)
+          AND (
+            ${term}::text IS NULL
+            OR u.full_name ILIKE ${term}
+            OR le.type::text ILIKE ${term}
+            OR le.note ILIKE ${term}
+          )
       `
+      const [count] = await sql<{ total: number }[]>`SELECT count(*)::int AS total ${filter}`
+      const rows = await plain(sql`
+        SELECT le.*, u.full_name
+        ${filter}
+        ORDER BY le.id DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `)
+      return { rows, total: count?.total ?? 0 }
     },
     {
       ...adminOnly(),
-      query: t.Object({
-        riderId: t.Optional(t.String({ maxLength: 36 })),
-        limit: t.Optional(t.Numeric({ minimum: 1, maximum: 500 })),
-      }),
+      query: t.Composite([
+        pageQuery,
+        t.Object({ riderId: t.Optional(t.String({ maxLength: 36 })) }),
+      ]),
     },
   )
   .get(
     '/jobs',
     async ({ query }) => {
-      const limit = query.limit ?? 50
-      return sql`
-        SELECT id, task, payload, run_at, attempts, max_attempts, last_error, failed_at, created_at
+      const { limit, offset } = pageOf(query)
+      const term = likeTerm(query.q)
+      const status = query.status ?? 'dead'
+      const filter = sql`
         FROM jobs
-        WHERE (${query.status ?? 'dead'} = 'all' OR (${query.status ?? 'dead'} = 'dead' AND failed_at IS NOT NULL))
-        ORDER BY id DESC
-        LIMIT ${limit}
+        WHERE (${status} = 'all' OR (${status} = 'dead' AND failed_at IS NOT NULL))
+          AND (
+            ${term}::text IS NULL
+            OR task ILIKE ${term}
+            OR last_error ILIKE ${term}
+          )
       `
+      const [count] = await sql<{ total: number }[]>`SELECT count(*)::int AS total ${filter}`
+      const rows = await plain(sql`
+        SELECT id, task, payload, run_at, attempts, max_attempts, last_error, failed_at, created_at
+        ${filter}
+        ORDER BY id DESC
+        LIMIT ${limit} OFFSET ${offset}
+      `)
+      return { rows, total: count?.total ?? 0 }
     },
     {
       ...adminOnly(),
-      query: t.Object({
-        status: t.Optional(t.String({ maxLength: 10 })),
-        limit: t.Optional(t.Numeric({ minimum: 1, maximum: 200 })),
-      }),
+      query: t.Composite([
+        pageQuery,
+        t.Object({ status: t.Optional(t.String({ maxLength: 10 })) }),
+      ]),
     },
   )
   .post(
@@ -273,19 +570,34 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
   )
   .get(
     '/config',
-    async () => sql`SELECT key, value, updated_by, updated_at FROM app_config ORDER BY key`,
-    adminOnly(),
+    async ({ query }) => {
+      const { limit, offset } = pageOf(query)
+      const term = likeTerm(query.q)
+      const filter = sql`
+        FROM app_config
+        WHERE ${term}::text IS NULL OR key ILIKE ${term}
+      `
+      const [count] = await sql<{ total: number }[]>`SELECT count(*)::int AS total ${filter}`
+      const rows = await plain(sql`
+        SELECT key, value, updated_by, updated_at
+        ${filter}
+        ORDER BY key
+        LIMIT ${limit} OFFSET ${offset}
+      `)
+      return { rows, total: count?.total ?? 0 }
+    },
+    { ...adminOnly(), query: pageQuery },
   )
   .put(
     '/config/:id',
     async ({ params, body, user }) => {
-      return sql`
+      return plain(sql`
         INSERT INTO app_config (key, value, updated_by, updated_at)
         VALUES (${params.id}, ${JSON.stringify(body.value)}::jsonb, ${user.id}, now())
         ON CONFLICT (key) DO UPDATE
         SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()
         RETURNING key, value, updated_at
-      `
+      `)
     },
     {
       ...adminOnly(),
@@ -302,7 +614,10 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
           count(*) FILTER (WHERE status = 'confirmed')::int AS confirmed,
           count(*) FILTER (WHERE status = 'in_transit')::int AS in_transit,
           count(*) FILTER (WHERE status = 'delivered')::int AS delivered,
+          count(*) FILTER (WHERE status = 'completed')::int AS completed,
           count(*) FILTER (WHERE status = 'cancelled')::int AS cancelled,
+          count(*) FILTER (WHERE status = 'expired')::int AS expired,
+          count(*) FILTER (WHERE status = 'disputed')::int AS disputed,
           count(*) FILTER (WHERE created_at >= now() - interval '1 day')::int AS today
         FROM orders
       `
@@ -328,4 +643,56 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
       return { orders, riders, money, jobs }
     },
     adminOnly(),
+  )
+  .get(
+    '/stats/series',
+    async ({ query }) => {
+      const days = query.days ?? 30
+      // One row per calendar day, oldest first, with zeros on days without activity.
+      // Money is in pesewas; float8 keeps large sums as JSON numbers.
+      return plain(sql`
+        WITH days AS (
+          SELECT generate_series(current_date - (${days}::int - 1), current_date, interval '1 day')::date AS day
+        ),
+        created AS (
+          SELECT created_at::date AS day, count(*)::int AS n
+          FROM orders WHERE created_at >= current_date - (${days}::int - 1)
+          GROUP BY 1
+        ),
+        delivered AS (
+          SELECT delivered_at::date AS day, count(*)::int AS n,
+            COALESCE(sum(agreed_price), 0)::float8 AS gmv,
+            COALESCE(sum(platform_fee), 0)::float8 AS fees
+          FROM orders WHERE delivered_at >= current_date - (${days}::int - 1)
+          GROUP BY 1
+        ),
+        cancelled AS (
+          SELECT cancelled_at::date AS day, count(*)::int AS n
+          FROM orders WHERE cancelled_at >= current_date - (${days}::int - 1)
+          GROUP BY 1
+        ),
+        approved AS (
+          SELECT approved_at::date AS day, count(*)::int AS n
+          FROM rider_profiles WHERE approved_at >= current_date - (${days}::int - 1)
+          GROUP BY 1
+        )
+        SELECT to_char(days.day, 'YYYY-MM-DD') AS day,
+          COALESCE(created.n, 0) AS created,
+          COALESCE(delivered.n, 0) AS delivered,
+          COALESCE(cancelled.n, 0) AS cancelled,
+          COALESCE(delivered.gmv, 0) AS gmv,
+          COALESCE(delivered.fees, 0) AS fees,
+          COALESCE(approved.n, 0) AS riders_approved
+        FROM days
+        LEFT JOIN created ON created.day = days.day
+        LEFT JOIN delivered ON delivered.day = days.day
+        LEFT JOIN cancelled ON cancelled.day = days.day
+        LEFT JOIN approved ON approved.day = days.day
+        ORDER BY days.day
+      `)
+    },
+    {
+      ...adminOnly(),
+      query: t.Object({ days: t.Optional(t.Numeric({ minimum: 1, maximum: 90 })) }),
+    },
   )

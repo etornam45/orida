@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { sql } from '../../src/db/client'
 import { resetRateLimits } from '../../src/lib/rate-limit'
-import { apiRequest, loginAsAdmin, loginAsRider, resetDatabase } from '../helpers'
+import {
+  apiRequest,
+  latestSmsCode,
+  loginAs,
+  loginAsAdmin,
+  loginAsRider,
+  resetDatabase,
+} from '../helpers'
 
 let admin: Awaited<ReturnType<typeof loginAsAdmin>>
 let rider: Awaited<ReturnType<typeof loginAsRider>>
@@ -39,7 +46,15 @@ describe('admin endpoints', () => {
   it('lists riders and suspends them', async () => {
     const list = await apiRequest('/v1/admin/riders', { token: admin.token })
     expect(list.status).toBe(200)
-    expect(list.body.length).toBeGreaterThan(0)
+    expect(list.body.total).toBeGreaterThan(0)
+    expect(list.body.rows.length).toBeGreaterThan(0)
+
+    const emptyPage = await apiRequest(`/v1/admin/riders?limit=10&offset=${list.body.total}`, {
+      token: admin.token,
+    })
+    expect(emptyPage.status).toBe(200)
+    expect(emptyPage.body.rows).toEqual([])
+    expect(emptyPage.body.total).toBe(list.body.total)
 
     const suspended = await apiRequest(`/v1/admin/riders/${rider.user.id}/suspend`, {
       method: 'POST',
@@ -50,10 +65,214 @@ describe('admin endpoints', () => {
     expect(suspended.body.status).toBe('suspended')
   })
 
+  it('returns a rider with wallet, and an empty vehicle when none is registered', async () => {
+    const response = await apiRequest(`/v1/admin/riders/${rider.user.id}`, { token: admin.token })
+    expect(response.status).toBe(200)
+    expect(response.body.user_id).toBe(rider.user.id)
+    expect(response.body.status).toBe('approved')
+    expect(response.body.wallet_balance).toBe(5000)
+    expect(response.body.vehicle).toBeNull()
+    expect(response.body.documents).toEqual([])
+    expect(response.body.orders).toEqual([])
+    expect(response.body.ledger).toEqual([])
+  })
+
+  it('searches the ledger by entry type without a type error', async () => {
+    const response = await apiRequest('/v1/admin/ledger?q=commission&limit=10', {
+      token: admin.token,
+    })
+    expect(response.status).toBe(200)
+    expect(response.body.rows).toEqual([])
+    expect(response.body.total).toBe(0)
+  })
+
+  it('cancels an open order with a reason and refuses to cancel it twice', async () => {
+    const created = await apiRequest('/v1/admin/orders', {
+      method: 'POST',
+      token: admin.token,
+      body: {
+        phone: '0241234567',
+        pickup: { lat: 6.6885, lng: -1.6244, text: 'Kejetia' },
+        dropoff: { lat: 6.6833, lng: -1.6122, text: 'Asafo' },
+        packageSize: 'small',
+        receiverName: 'Ama Mensah',
+        receiverPhone: '0247654321',
+      },
+    })
+    expect(created.status).toBe(201)
+
+    const noReason = await apiRequest(`/v1/admin/orders/${created.body.id}/cancel`, {
+      method: 'POST',
+      token: admin.token,
+      body: { reason: '' },
+    })
+    expect(noReason.status).toBeGreaterThanOrEqual(400)
+
+    const cancelled = await apiRequest(`/v1/admin/orders/${created.body.id}/cancel`, {
+      method: 'POST',
+      token: admin.token,
+      body: { reason: 'Customer called to cancel' },
+    })
+    expect(cancelled.status).toBe(200)
+    expect(cancelled.body.status).toBe('cancelled')
+
+    const [row] = await sql<{ status: string; cancel_reason: string; cancelled_by: string }[]>`
+      SELECT status::text, cancel_reason, cancelled_by FROM orders WHERE id = ${created.body.id}
+    `
+    expect(row).toMatchObject({
+      status: 'cancelled',
+      cancel_reason: 'Customer called to cancel',
+      cancelled_by: admin.user.id,
+    })
+
+    const again = await apiRequest(`/v1/admin/orders/${created.body.id}/cancel`, {
+      method: 'POST',
+      token: admin.token,
+      body: { reason: 'Customer called to cancel' },
+    })
+    expect(again.status).toBe(409)
+  })
+
   it('returns operational stats', async () => {
     const response = await apiRequest('/v1/admin/stats', { token: admin.token })
     expect(response.status).toBe(200)
     expect(response.body.orders).toHaveProperty('searching')
     expect(response.body.jobs).toHaveProperty('due')
+  })
+
+  it('returns a zero-filled daily series that counts new orders today', async () => {
+    const created = await apiRequest('/v1/admin/orders', {
+      method: 'POST',
+      token: admin.token,
+      body: {
+        phone: '0241234567',
+        pickup: { lat: 6.6885, lng: -1.6244, text: 'Kejetia' },
+        dropoff: { lat: 6.6833, lng: -1.6122, text: 'Asafo' },
+        packageSize: 'small',
+        receiverName: 'Ama Mensah',
+        receiverPhone: '0247654321',
+      },
+    })
+    expect(created.status).toBe(201)
+
+    const response = await apiRequest('/v1/admin/stats/series?days=7', { token: admin.token })
+    expect(response.status).toBe(200)
+    expect(response.body).toHaveLength(7)
+    const today = response.body.at(-1)
+    expect(today.created).toBeGreaterThanOrEqual(1)
+    expect(today).toMatchObject({ delivered: 0, gmv: 0, fees: 0 })
+    expect(response.body[0].created).toBe(0)
+  })
+})
+
+describe('admin users', () => {
+  it('lists users with search, role and blocked filters', async () => {
+    const customer = await loginAs()
+
+    const all = await apiRequest('/v1/admin/users', { token: admin.token })
+    expect(all.status).toBe(200)
+    expect(all.body.total).toBe(3)
+    const riderRow = all.body.rows.find((row: any) => row.id === rider.user.id)
+    expect(riderRow.is_rider).toBe(true)
+    expect(all.body.rows.find((row: any) => row.id === customer.user.id).is_rider).toBe(false)
+
+    const admins = await apiRequest('/v1/admin/users?role=admin', { token: admin.token })
+    expect(admins.body.rows.map((row: any) => row.id)).toEqual([admin.user.id])
+
+    const local = `0${customer.phone.replace('+233', '')}`
+    const found = await apiRequest(`/v1/admin/users?q=${local}`, { token: admin.token })
+    expect(found.body.rows.map((row: any) => row.id)).toEqual([customer.user.id])
+
+    const blocked = await apiRequest('/v1/admin/users?blocked=yes', { token: admin.token })
+    expect(blocked.body.total).toBe(0)
+  })
+
+  it('returns a user with counts and recent orders', async () => {
+    const customer = await loginAs()
+    const response = await apiRequest(`/v1/admin/users/${customer.user.id}`, {
+      token: admin.token,
+    })
+    expect(response.status).toBe(200)
+    expect(response.body.id).toBe(customer.user.id)
+    expect(response.body.counts).toEqual({ sent: 0, delivered: 0, cancelled: 0 })
+    expect(response.body.orders).toEqual([])
+
+    const missing = await apiRequest('/v1/admin/users/not-a-uuid', { token: admin.token })
+    expect(missing.status).toBe(404)
+  })
+
+  it('renames a user, changes their role, and refuses to change your own', async () => {
+    const customer = await loginAs()
+    const renamed = await apiRequest(`/v1/admin/users/${customer.user.id}`, {
+      method: 'PATCH',
+      token: admin.token,
+      body: { fullName: '  Kofi Mensah ', role: 'admin' },
+    })
+    expect(renamed.status).toBe(200)
+    expect(renamed.body).toMatchObject({ full_name: 'Kofi Mensah', role: 'admin' })
+
+    const [live] = await sql<{ revoked_at: Date | null }[]>`
+      SELECT revoked_at FROM refresh_tokens WHERE user_id = ${customer.user.id}
+    `
+    expect(live?.revoked_at).not.toBeNull()
+
+    const self = await apiRequest(`/v1/admin/users/${admin.user.id}`, {
+      method: 'PATCH',
+      token: admin.token,
+      body: { role: 'customer' },
+    })
+    expect(self.status).toBe(403)
+  })
+
+  it('blocks a user, stops sign-in and refresh, and restores them on unblock', async () => {
+    const customer = await loginAs()
+
+    const noReason = await apiRequest(`/v1/admin/users/${customer.user.id}/block`, {
+      method: 'POST',
+      token: admin.token,
+      body: { reason: '' },
+    })
+    expect(noReason.status).toBeGreaterThanOrEqual(400)
+
+    const own = await apiRequest(`/v1/admin/users/${admin.user.id}/block`, {
+      method: 'POST',
+      token: admin.token,
+      body: { reason: 'Testing' },
+    })
+    expect(own.status).toBe(403)
+
+    const blocked = await apiRequest(`/v1/admin/users/${customer.user.id}/block`, {
+      method: 'POST',
+      token: admin.token,
+      body: { reason: 'Repeated fake orders' },
+    })
+    expect(blocked.status).toBe(200)
+    expect(blocked.body.is_blocked).toBe(true)
+
+    const detail = await apiRequest(`/v1/admin/users/${customer.user.id}`, { token: admin.token })
+    expect(detail.body.blocked_reason).toBe('Repeated fake orders')
+
+    const refreshed = await apiRequest('/v1/auth/refresh', {
+      method: 'POST',
+      body: { refreshToken: customer.refreshToken },
+    })
+    expect(refreshed.status).toBe(401)
+
+    const signIn = async () => {
+      await apiRequest('/v1/auth/otp/request', { method: 'POST', body: { phone: customer.phone } })
+      return apiRequest('/v1/auth/otp/verify', {
+        method: 'POST',
+        body: { phone: customer.phone, code: await latestSmsCode(), deviceId: 'test-device' },
+      })
+    }
+    expect((await signIn()).status).toBe(403)
+
+    const unblocked = await apiRequest(`/v1/admin/users/${customer.user.id}/unblock`, {
+      method: 'POST',
+      token: admin.token,
+    })
+    expect(unblocked.status).toBe(200)
+    expect(unblocked.body.is_blocked).toBe(false)
+    expect((await signIn()).status).toBe(200)
   })
 })
