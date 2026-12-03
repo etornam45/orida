@@ -35,6 +35,18 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["apps/admin/src/components/ui/**"],
+      "linter": {
+        "rules": {
+          "correctness": { "useExhaustiveDependencies": "off" },
+          "security": { "noDangerouslySetInnerHtml": "off" },
+          "suspicious": { "noDocumentCookie": "off", "noArrayIndexKey": "off" }
+        }
+      }
+    }
+  ],
   "javascript": {
     "formatter": {
       "quoteStyle": "single",
