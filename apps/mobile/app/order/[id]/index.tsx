@@ -340,20 +340,20 @@ export default function SearchingOrder() {
                     </Text>
                   ) : null}
                   {searching && order.data ? (
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                      }}
-                    >
-                      <View>
-                        <Text variant="caption" tone="muted">
-                          Your price
-                        </Text>
-                        <Price pesewas={order.data.price.proposed} />
-                      </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <>
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <View>
+                          <Text variant="caption" tone="muted">
+                            Your price
+                          </Text>
+                          <Price pesewas={order.data.price.proposed} />
+                        </View>
                         {order.data.price.proposed < order.data.price.max ? (
                           <Button
                             label="Raise price"
@@ -362,17 +362,16 @@ export default function SearchingOrder() {
                             onPress={() => startRaise(order.data?.price.proposed ?? 0)}
                           />
                         ) : null}
-                        <Button
-                          label="Cancel request"
-                          variant="quiet"
-                          tone="danger"
-                          small
-                          onPress={() =>
-                            router.push({ pathname: '/order/[id]/cancel', params: { id: orderId } })
-                          }
-                        />
                       </View>
-                    </View>
+                      <Button
+                        label="Cancel request"
+                        variant="quiet"
+                        tone="danger"
+                        onPress={() =>
+                          router.push({ pathname: '/order/[id]/cancel', params: { id: orderId } })
+                        }
+                      />
+                    </>
                   ) : (
                     <Button
                       label="Back"
