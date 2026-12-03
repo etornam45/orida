@@ -20,6 +20,7 @@ import { generateOtpCode, hashOtp, verifyOtp } from '../../lib/otp'
 import { newId } from '../../lib/tokens'
 import { cancelJob, enqueue } from '../../queue/enqueue'
 import * as offersRepo from '../offers/offers.repo'
+import { getFeeTiers } from '../quotes/fee-config'
 import { createQuote } from '../quotes/quotes.service'
 import { publishOrder, publishRiderFeed, publishUser } from '../realtime/publish'
 import * as walletService from '../wallet/wallet.service'
@@ -592,6 +593,7 @@ export async function acceptFixedPrice(actor: OrderActor, orderId: string): Prom
   }
 
   let feeEntry: Awaited<ReturnType<typeof walletService.accrueFee>>['entry'] | null = null
+  const tiers = await getFeeTiers()
 
   const row = await sql.begin(async (tx) => {
     const order = await repo.findByIdForUpdate(tx, orderId)
@@ -604,7 +606,7 @@ export async function acceptFixedPrice(actor: OrderActor, orderId: string): Prom
       throw new ApiError('OFFER_REQUIRED', 409, 'This order requires an offer')
     }
 
-    const fee = feeForDistance(Number(order.distance_m))
+    const fee = feeForDistance(Number(order.distance_m), tiers)
     const accrual = await walletService.accrueFee(tx, {
       riderId: actor.id,
       orderId,

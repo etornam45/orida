@@ -13,6 +13,7 @@ import { newId } from '../../lib/tokens'
 import { cancelJob, enqueue } from '../../queue/enqueue'
 import * as ordersRepo from '../orders/orders.repo'
 import { ORDER_EVENT, type OrderActor } from '../orders/orders.types'
+import { getFeeTiers } from '../quotes/fee-config'
 import { publishOrder, publishRiderFeed, publishUser } from '../realtime/publish'
 import * as walletService from '../wallet/wallet.service'
 import * as repo from './offers.repo'
@@ -199,6 +200,7 @@ export async function acceptOffer(
 
   let feeEntry: Awaited<ReturnType<typeof walletService.accrueFee>>['entry'] | null = null
   let riderId = ''
+  const tiers = await getFeeTiers()
 
   const orderRow = await sql.begin(async (tx) => {
     const order = await ordersRepo.findByIdForUpdate(tx, orderId)
@@ -215,7 +217,7 @@ export async function acceptOffer(
     requireOrderSearching(order)
     requireOfferPending(offer)
 
-    const platformFee = feeForDistance(Number(order.distance_m))
+    const platformFee = feeForDistance(Number(order.distance_m), tiers)
     const accrual = await walletService.accrueFee(tx, {
       riderId: offer.rider_id,
       orderId,

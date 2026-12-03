@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it } from 'bun:test'
-import { calculatePriceBand, DEFAULT_PRICING, KUMASI_CENTER } from '@orida/shared'
+import {
+  calculatePriceBand,
+  DEFAULT_FEE_TIERS,
+  DEFAULT_PRICING,
+  KUMASI_CENTER,
+} from '@orida/shared'
 import { sql } from '../../src/db/client'
 import { resetRateLimits } from '../../src/lib/rate-limit'
+import { getFeeTiers } from '../../src/modules/quotes/fee-config'
 import { apiRequest, loginAs, resetDatabase } from '../helpers'
 
 const placeId = crypto.randomUUID()
@@ -108,6 +114,19 @@ describe('quotes: pricing', () => {
     expect(fallback.status).toBe(200)
     const fallbackExpected = calculatePriceBand(fallback.body.distanceM, DEFAULT_PRICING)
     expect(fallback.body.price.suggested).toBe(fallbackExpected.suggested)
+  })
+
+  it('uses configured fee tiers and falls back when they are invalid', async () => {
+    await sql`
+      INSERT INTO app_config (key, value)
+      VALUES ('fees', ${JSON.stringify([{ uptoM: 1000, fee: 50 }])}::jsonb)
+    `
+    expect(await getFeeTiers()).toEqual([{ uptoM: 1000, fee: 50 }])
+
+    await sql`
+      UPDATE app_config SET value = '[]'::jsonb WHERE key = 'fees'
+    `
+    expect(await getFeeTiers()).toEqual([...DEFAULT_FEE_TIERS])
   })
 
   it('echoes the package size without adding a surcharge yet', async () => {
