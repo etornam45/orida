@@ -103,6 +103,9 @@ function requireStatus(row: repo.OrderRow, expected: OrderStatus, message: strin
 }
 
 export async function createOrder(userId: string, body: CreateOrderBody): Promise<CreatedOrder> {
+  if (await repo.isUserBlocked(userId)) {
+    throw ApiError.forbidden('Your account is blocked. Contact Orida support.')
+  }
   const blockedUntil = await repo.findBlockedUntil(userId)
   if (blockedUntil && blockedUntil.getTime() > Date.now()) {
     throw ApiError.forbidden('Your account is temporarily blocked from creating orders')

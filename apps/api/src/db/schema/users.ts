@@ -26,6 +26,7 @@ export const users = pgTable(
     isBlocked: boolean('is_blocked').notNull().default(false),
     strikeCount: smallint('strike_count').notNull().default(0),
     blockedUntil: timestamp('blocked_until', { withTimezone: true }),
+    blockedReason: text('blocked_reason'),
     language: text('language').notNull().default('en'),
     signupChannel: text('signup_channel').notNull().default('app'),
     ratingAvg: numeric('rating_avg', { precision: 3, scale: 2 }).notNull().default('0'),

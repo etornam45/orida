@@ -64,6 +64,10 @@ async function createRefreshSession(
   return { tokenId, refreshToken, familyId, refreshExpiresAt: expiresAt.toISOString() }
 }
 
+function blockedError(): ApiError {
+  return ApiError.forbidden('Your account is blocked. Contact Orida support.')
+}
+
 export async function requestOtp(phoneInput: string, ip: string): Promise<RequestOtpResult> {
   const phone = requirePhone(phoneInput)
 
@@ -123,11 +127,13 @@ export async function verifyOtpCode(input: VerifyOtpInput): Promise<VerifiedSess
 
     await repo.consumeOtp(tx, otp.id)
     const user = await repo.upsertUser(tx, phone)
+    if (user.isBlocked) return { kind: 'blocked' as const }
     const session = await createRefreshSession(tx, user.id, input.deviceId)
 
     return { kind: 'ok' as const, user, ...session }
   })
 
+  if (outcome.kind === 'blocked') throw blockedError()
   if (outcome.kind === 'expired') {
     throw new ApiError('OTP_EXPIRED', 401, 'This code has expired. Request a new one.')
   }
@@ -164,6 +170,7 @@ export async function refreshSession(refreshToken: string): Promise<VerifiedSess
 
     const user = await repo.findUserById(tx, existing.userId)
     if (!user) return { kind: 'invalid' as const }
+    if (user.isBlocked) return { kind: 'blocked' as const }
 
     const session = await createRefreshSession(
       tx,
@@ -176,6 +183,7 @@ export async function refreshSession(refreshToken: string): Promise<VerifiedSess
     return { kind: 'ok' as const, user, ...session }
   })
 
+  if (outcome.kind === 'blocked') throw blockedError()
   if (outcome.kind === 'reused') {
     throw new ApiError('REFRESH_TOKEN_REUSED', 401, 'Session revoked. Please sign in again.')
   }

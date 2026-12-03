@@ -557,6 +557,13 @@ export async function findBlockedUntil(userId: string): Promise<Date | null> {
   return row?.blocked_until ? new Date(row.blocked_until) : null
 }
 
+export async function isUserBlocked(userId: string): Promise<boolean> {
+  const [row] = await sql<{ is_blocked: boolean }[]>`
+    SELECT is_blocked FROM users WHERE id = ${userId} LIMIT 1
+  `
+  return row?.is_blocked ?? false
+}
+
 export async function updateProposedPrice(tx: Tx, orderId: string, price: number): Promise<void> {
   await tx`
     UPDATE orders
