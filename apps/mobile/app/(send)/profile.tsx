@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
-import { useState } from 'react'
-import { View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Animated, Easing, View } from 'react-native'
 import {
   deleteAccount,
   deleteSavedPlace,
@@ -30,11 +30,129 @@ import {
   TextField,
 } from '@/ui'
 
+const MARK = 48
+const PULSE = 72
+const PULSE_MS = 2200
+
 function memberSince(iso: string | undefined): string | null {
   if (!iso) return null
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return null
   return `Member since ${date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}`
+}
+
+function RiderInviteCard({ rejected }: { rejected: boolean }) {
+  const enter = useRef(new Animated.Value(0)).current
+  const pulse = useRef(new Animated.Value(0)).current
+
+  useEffect(() => {
+    Animated.timing(enter, { toValue: 1, duration: 260, useNativeDriver: true }).start()
+  }, [enter])
+
+  useEffect(() => {
+    if (rejected) return
+    pulse.setValue(0)
+    const loop = Animated.loop(
+      Animated.timing(pulse, {
+        toValue: 1,
+        duration: PULSE_MS,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }),
+    )
+    loop.start()
+    return () => loop.stop()
+  }, [pulse, rejected])
+
+  return (
+    <Animated.View
+      style={{
+        gap: 16,
+        padding: 16,
+        borderRadius: 16,
+        borderWidth: rejected ? 0 : 1,
+        borderColor: colors.hairline,
+        backgroundColor: rejected ? colors.dangerSoft : colors.white,
+        overflow: 'visible',
+        ...(rejected
+          ? null
+          : {
+              shadowColor: colors.ink,
+              shadowOpacity: 0.1,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: 4,
+            }),
+        opacity: enter,
+        transform: [
+          { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) },
+        ],
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View
+          style={{
+            width: MARK,
+            height: MARK,
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'visible',
+          }}
+        >
+          {!rejected ? (
+            <Animated.View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                width: PULSE,
+                height: PULSE,
+                borderRadius: PULSE / 2,
+                borderWidth: 2,
+                borderColor: colors.primary,
+                backgroundColor: colors.primary,
+                opacity: pulse.interpolate({
+                  inputRange: [0, 0.15, 1],
+                  outputRange: [0, 0.28, 0],
+                }),
+                transform: [
+                  {
+                    scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
+                  },
+                ],
+              }}
+            />
+          ) : null}
+          <View
+            style={{
+              width: MARK,
+              height: MARK,
+              borderRadius: MARK / 2,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.primarySoft,
+            }}
+          >
+            <IconDuotone name="bike" color={colors.primary} size={28} />
+          </View>
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text variant="title">
+            {rejected ? 'Application not approved' : 'Earn as a rider'}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {rejected
+              ? 'Check your details and documents, then apply again.'
+              : 'Deliver packages and earn on your own time.'}
+          </Text>
+        </View>
+      </View>
+      <Button
+        label={rejected ? 'Apply again' : 'Become a rider'}
+        small={rejected}
+        onPress={() => router.push('/become-rider')}
+      />
+    </Animated.View>
+  )
 }
 
 export default function ProfileScreen() {
@@ -155,43 +273,7 @@ export default function ProfileScreen() {
         ) : null}
 
         {!rider || rider.status === 'rejected' ? (
-          <View
-            style={{
-              gap: 16,
-              padding: 16,
-              borderRadius: 16,
-              backgroundColor: colors.primarySoft,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 24,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: colors.white,
-                }}
-              >
-                <IconDuotone name="bike" color={colors.primary} size={28} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text variant="body" style={{ fontWeight: '500' }}>
-                  {rider ? 'Application not approved' : 'Earn as a rider'}
-                </Text>
-                <Text variant="caption" tone="muted">
-                  {rider
-                    ? 'Check your details and documents, then apply again.'
-                    : 'Deliver packages and earn on your own time.'}
-                </Text>
-              </View>
-            </View>
-            <Button
-              label={rider ? 'Apply again' : 'Become a rider'}
-              onPress={() => router.push('/become-rider')}
-            />
-          </View>
+          <RiderInviteCard rejected={rider?.status === 'rejected'} />
         ) : null}
 
         {rider && !approved ? (
@@ -281,6 +363,11 @@ export default function ProfileScreen() {
             </View>
           </Stack>
         ) : null}
+
+        <Group title="Help">
+          <GroupRow icon="file" label="Privacy" onPress={() => router.push('/privacy')} />
+          <GroupRow icon="phone" label="Support" onPress={() => router.push('/support')} />
+        </Group>
 
         <Stack space={8}>
           <Button

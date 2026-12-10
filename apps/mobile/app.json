@@ -2,7 +2,7 @@
   "expo": {
     "name": "Orida",
     "slug": "orida",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "orida",
@@ -11,16 +11,21 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.orida.mobile",
+      "buildNumber": "1",
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSLocationWhenInUseUsageDescription": "Orida uses your location to set a pickup pin and to share your position while you are online or on a job.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Orida shares your location while you are online or on a job.",
         "NSCameraUsageDescription": "Orida uses the camera for pickup, delivery, and rider documents.",
         "NSPhotoLibraryUsageDescription": "Orida uses your photos for rider documents.",
+        "NSContactsUsageDescription": "Orida uses contacts so you can pick a receiver's phone number. Your full address book is never uploaded.",
+        "NSUserNotificationsUsageDescription": "Orida sends notifications about your orders and wallet.",
         "UIBackgroundModes": ["location"]
       }
     },
     "android": {
       "package": "app.orida.mobile",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#F6F5F2",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -28,17 +33,30 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION",
-        "CAMERA",
-        "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION"
-      ]
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.CAMERA",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.READ_CONTACTS"
+      ],
+      "config": {
+        "googleMaps": {
+          "apiKey": ""
+        }
+      }
     },
     "plugins": [
       "expo-router",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": true
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -63,9 +81,27 @@
           "photosPermission": "Orida uses your photos for rider documents."
         }
       ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Orida uses contacts so you can pick a receiver's phone number. Your full address book is never uploaded."
+        }
+      ],
       "expo-secure-store",
       "expo-status-bar"
     ],
+    "extra": {
+      "privacyPolicyUrl": "https://orida.app/privacy",
+      "supportEmail": "support@orida.app",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "5add1345-8126-40cd-93b1-858db5496a81"
+      }
+    },
     "experiments": {
       "typedRoutes": true
     }

@@ -30,7 +30,7 @@ const envSchema = z.object({
   S3_REGION: z.string().default('us-east-1'),
   S3_BUCKET: z.string().default('orida'),
   S3_ACCESS_KEY: z.string().default('minioadmin'),
-  S3_SECRET_KEY: z.string().default('minioadmin'),
+  S3_SECRET_KEY: z.string().default('minioadminminioadmin'),
   S3_PUBLIC_BASE_URL: z.string().optional(),
   S3_FORCE_PATH_STYLE: z
     .string()

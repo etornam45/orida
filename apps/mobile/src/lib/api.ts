@@ -31,9 +31,24 @@ import type {
 
 // Override with EXPO_PUBLIC_API_URL (for example your LAN IP when testing on a phone).
 // The Android emulator cannot reach the host machine at localhost; it uses 10.0.2.2.
+// Release builds require an https:// URL so a store binary never calls a LAN host.
 const DEV_HOST = Platform.OS === 'android' ? '10.0.2.2' : 'localhost'
 
-export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? `http://${DEV_HOST}:3000`
+function resolveApiUrl(): string {
+  const configured = process.env.EXPO_PUBLIC_API_URL?.trim()
+  if (__DEV__) {
+    return configured || `http://${DEV_HOST}:3000`
+  }
+  if (!configured) {
+    throw new Error('Set EXPO_PUBLIC_API_URL to your HTTPS API before building a release.')
+  }
+  if (!configured.startsWith('https://')) {
+    throw new Error('EXPO_PUBLIC_API_URL must be an https:// URL in release builds.')
+  }
+  return configured
+}
+
+export const API_URL = resolveApiUrl()
 
 export class ApiCallError extends Error {
   constructor(
