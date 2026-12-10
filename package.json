@@ -29,5 +29,10 @@
     "@biomejs/biome": "^2.2.0",
     "@types/bun": "^1.2.0",
     "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "expo": "~58.1.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
   }
 }

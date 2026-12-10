@@ -17,22 +17,40 @@ services:
       retries: 10
 
   # S3-compatible object storage for local development only.
-  # MinIO images are no longer publicly pullable, so S3Mock is used instead.
-  s3:
-    image: adobe/s3mock:latest
+  garage:
+    image: dxflrs/garage:v2.6.0
+    command: ["/garage", "server"]
     environment:
-      initialBuckets: ${S3_BUCKET:-orida}
+      GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"
     ports:
-      - "9090:9090"
-      - "9191:9191"
+      - "9090:3900"
     volumes:
-      - s3data:/opt/s3mock/data
+      - ./docker/garage/garage.toml:/etc/garage.toml:ro
+      - garagedata:/var/lib/garage
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9090/"]
+      test: ["CMD", "/garage", "status"]
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 5s
+
+  # Official image has no shell; build a tiny helper to run bootstrap.
+  garage-init:
+    build: ./docker/garage
+    network_mode: "service:garage"
+    environment:
+      GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"
+      S3_BUCKET: ${S3_BUCKET:-orida}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadminminioadmin}
+    volumes:
+      - ./docker/garage/garage.toml:/etc/garage.toml:ro
+      - garagedata:/var/lib/garage
+    depends_on:
+      garage:
+        condition: service_healthy
+    restart: "no"
 
 volumes:
   pgdata:
-  s3data:
+  garagedata:
