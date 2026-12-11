@@ -24,9 +24,10 @@ services:
     command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
       GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"
+      GARAGE_CONFIG_FILE: /etc/garage/garage.toml
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-56df063a18b1eb2f884c50af576d63b1e17eef4813e25514f5157c2fbc47f823}
       GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-3CZU+3ULjG6R2DRHfias7gCQNuYQ2FEhEdqiarloQiY=}
-      GARAGE_METRICS_TOKEN: ${GARAGE_METRICS_TOKEN:-dev-only-garage-metrics-token}
+      GARAGE_METRICS_TOKEN: ${GARAGE_METRICS_TOKEN:-dev-only-garage-metrics-token-change-me}
       GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
       GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY:-minioadminminioadmin}
       GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-orida}

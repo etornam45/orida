@@ -58,9 +58,11 @@ Defaults inside the stack:
 S3_ENDPOINT=http://garage:3900
 ```
 
-Garage does **not** expand `${ENV}` inside TOML. Secrets are passed as `GARAGE_*` environment variables. The image embeds [`docker/garage/garage.toml`](docker/garage/garage.toml) so Coolify cannot create an empty directory at `/etc/garage.toml`.
+Garage does **not** expand `${ENV}` inside TOML. The image embeds config at `/etc/garage/garage.toml` (avoids Coolify poisoning `/etc/garage.toml` as a directory from older bind mounts).
 
-If a previous failed deploy left a directory mount, remove the Garage container/volume before redeploying.
+`GARAGE_RPC_SECRET` must be **64 hex characters** (`openssl rand -hex 32`). A base64 admin token in that field will crash the container immediately.
+
+If Garage stays unhealthy, check its logs, then remove any Coolify volume/mount targeting `/etc/garage.toml` and redeploy.
 
 ## Run the apps
 

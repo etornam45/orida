@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Generate Garage secrets for .env / Coolify.
-# rpc_secret must be 32 bytes hex; admin/metrics tokens are opaque strings.
+# GARAGE_RPC_SECRET must be 32 bytes hex (64 hex chars) — not base64.
 set -euo pipefail
 
 RPC_SECRET="$(openssl rand -hex 32)"

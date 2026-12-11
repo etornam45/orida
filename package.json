@@ -29,5 +29,8 @@
     "@biomejs/biome": "^2.2.0",
     "@types/bun": "^1.2.0",
     "typescript": "^5.9.0"
+  },
+  "overrides": {
+    "ansi-regex": "5.0.1"
   }
 }
