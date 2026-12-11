@@ -89,7 +89,7 @@ services:
       target: api
     environment:
       <<: *api-env
-    expose:
+    ports:
       - "3000"
     depends_on:
       postgres:
@@ -136,7 +136,7 @@ services:
       dockerfile: apps/admin/Dockerfile
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
-    expose:
+    ports:
       - "8080"
     depends_on:
       api:

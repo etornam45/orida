@@ -49,18 +49,19 @@ Required Coolify env (generate Garage secrets with `./docker/garage/generate-sec
 - `ALLOWED_ORIGINS` — comma-separated browser origins (admin + mobile)
 - `SMS_PROVIDER` / `PAYMENT_PROVIDER` — not `dev` in production
 - `GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN`, `GARAGE_METRICS_TOKEN`
-- `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`
+- `S3_ACCESS_KEY`, `S3_SECRET_KEY` (≥16 chars — Garage rejects shorter secrets), `S3_BUCKET`
 - `VITE_API_URL` — public API URL baked into the admin build (**enable “Available at Buildtime”** for this one)
 
-Defaults inside the stack:
+Set these for the in-stack Garage (not MinIO localhost defaults):
 
 ```env
 S3_ENDPOINT=http://garage:3900
+S3_REGION=garage
 ```
 
 Garage does **not** expand `${ENV}` inside TOML. Secrets come from env (`GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN`) and override the defaults in the compose `configs:` block.
 
-`GARAGE_RPC_SECRET` must be **64 hex characters** (`openssl rand -hex 32`). Use `S3_REGION=garage` so SigV4 matches `[s3_api].s3_region`.
+`GARAGE_RPC_SECRET` must be **64 hex characters** (`openssl rand -hex 32`). Use `S3_REGION=garage` so SigV4 matches `[s3_api].s3_region`. Do **not** use `minioadmin` as the secret — it is only 10 characters and Garage will crash-loop.
 
 If an older Coolify deploy left a directory at `/etc/garage.toml`, remove that mount/volume, then redeploy.
 
