@@ -1,4 +1,5 @@
-# Local development only. Do not reuse these secrets outside docker-compose.
+# Shared Garage config. Secrets come from env (not this file):
+#   GARAGE_RPC_SECRET, GARAGE_ADMIN_TOKEN, GARAGE_METRICS_TOKEN
 metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
 db_engine = "sqlite"
@@ -7,7 +8,6 @@ replication_factor = 1
 
 rpc_bind_addr = "[::]:3901"
 rpc_public_addr = "127.0.0.1:3901"
-rpc_secret = "56df063a18b1eb2f884c50af576d63b1e17eef4813e25514f5157c2fbc47f823"
 
 [s3_api]
 s3_region = "us-east-1"
@@ -21,4 +21,3 @@ index = "index.html"
 
 [admin]
 api_bind_addr = "[::]:3903"
-admin_token = "3CZU+3ULjG6R2DRHfias7gCQNuYQ2FEhEdqiarloQiY="

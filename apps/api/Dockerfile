@@ -3,10 +3,13 @@
 FROM oven/bun:1 AS deps
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
+# Workspace manifests the lockfile refers to.
 COPY apps/api/package.json apps/api/
+COPY apps/admin/package.json apps/admin/
+COPY apps/mobile/package.json apps/mobile/
 COPY packages/shared/package.json packages/shared/
 COPY packages/api-client/package.json packages/api-client/
-RUN bun install --frozen-lockfile --production
+RUN bun install --frozen-lockfile --production --filter @orida/api --filter @orida/shared
 
 FROM oven/bun:1 AS runtime
 WORKDIR /app
