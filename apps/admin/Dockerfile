@@ -7,6 +7,9 @@ WORKDIR /app
 # Vite inlines VITE_* variables at build time, so the API origin is fixed per image.
 ARG VITE_API_URL=http://localhost:3000
 ENV VITE_API_URL=$VITE_API_URL
+# Coolify may inject NODE_ENV=production as a build arg; that would skip vite (a
+# devDependency). Force development for install/build of the static site.
+ENV NODE_ENV=development
 COPY package.json bun.lock bunfig.toml ./
 # Workspace manifests the lockfile refers to. Only the admin app is installed.
 COPY apps/admin/package.json apps/admin/
