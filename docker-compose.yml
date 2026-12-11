@@ -16,12 +16,17 @@ services:
       timeout: 5s
       retries: 10
 
-  # S3-compatible object storage for local development only.
+  # S3-compatible object storage for local / Compose deployments.
+  # --single-node + --default-bucket bootstraps layout, key, and bucket without
+  # a separate init container (Coolify breaks network_mode: service:*).
   garage:
     image: dxflrs/garage:v2.6.0
-    command: ["/garage", "server"]
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
       GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY:-minioadminminioadmin}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-orida}
     ports:
       - "9090:3900"
     volumes:
@@ -29,27 +34,26 @@ services:
       - garagedata:/var/lib/garage
     healthcheck:
       test: ["CMD", "/garage", "status"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 5s
+      retries: 12
+      start_period: 20s
 
-  # Official image has no shell; build a tiny helper to run bootstrap.
-  garage-init:
-    build: ./docker/garage
-    network_mode: "service:garage"
-    environment:
-      GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"
-      S3_BUCKET: ${S3_BUCKET:-orida}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadminminioadmin}
-    volumes:
-      - ./docker/garage/garage.toml:/etc/garage.toml:ro
-      - garagedata:/var/lib/garage
-    depends_on:
-      garage:
-        condition: service_healthy
-    restart: "no"
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+      args:
+        # Baked into the static build; browser calls this origin from the host.
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+    ports:
+      - "5173:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
 
 volumes:
   pgdata:

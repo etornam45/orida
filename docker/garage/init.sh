@@ -1,5 +1,8 @@
 #!/bin/sh
-# Idempotent bootstrap for a single-node Garage (layout, key, bucket).
+# Optional manual bootstrap (layout, key, bucket).
+# Compose normally uses `garage server --single-node --default-bucket` instead.
+# Run inside a shell-capable image that can reach the Garage admin/RPC, e.g.:
+#   docker compose run --rm --entrypoint /bin/sh <helper> /init.sh
 set -eu
 
 BUCKET="${S3_BUCKET:-orida}"
