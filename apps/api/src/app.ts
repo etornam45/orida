@@ -58,8 +58,6 @@ export const app = new Elysia()
       .use(adminWalletRoutes),
   )
 
-if (env.NODE_ENV !== 'production') {
-  app.use(swagger({ path: '/docs' }))
-}
+app.use(swagger({ path: '/docs' }))
 
 export type App = typeof app

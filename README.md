@@ -41,27 +41,50 @@ Garage starts with `--single-node --default-bucket` and creates the layout, acce
 
 Point Coolify at [`docker-compose.yml`](docker-compose.yml). Services: `postgres`, `garage`, `api`, `worker`, `admin`.
 
-Required Coolify env (generate Garage secrets with `./docker/garage/generate-secrets.sh`):
+#### Domains
+
+Attach Coolify domains to these **container** ports (`ports:` in compose — Coolify needs that, not only `expose:`):
+
+| Public URL | Service | Port |
+|------------|---------|------|
+| https://orida.tolano.app | `api` | `3000` |
+| Admin UI (your admin hostname) | `admin` | `8080` |
+
+Do **not** publish `postgres`, `worker`, or `garage`.
+
+After DNS is live:
+
+```bash
+curl -fsS https://orida.tolano.app/healthz
+```
+
+Swagger UI: https://orida.tolano.app/docs
+
+#### Required env
+
+Generate Garage/S3 secrets with `./docker/garage/generate-secrets.sh`.
 
 - `POSTGRES_PASSWORD`
-- `DATABASE_URL` — e.g. `postgres://orida:<password>@postgres:5432/orida`
-- `JWT_SECRET` (≥32 chars)
-- `ALLOWED_ORIGINS` — comma-separated browser origins (admin + mobile)
-- `SMS_PROVIDER` / `PAYMENT_PROVIDER` — not `dev` in production
+- `DATABASE_URL` — must use the compose hostname, e.g. `postgres://orida:<password>@postgres:5432/orida` (not `localhost:55432`)
+- `JWT_SECRET` (≥32 chars; do not ship the local default)
+- `ALLOWED_ORIGINS` — comma-separated browser origins (admin domain, etc.)
+- `SMS_PROVIDER` / `PAYMENT_PROVIDER` — not `dev` in production (`hubtel`/`arkesel`/`mnotify` and `paystack`/`hubtel`, plus matching API keys)
 - `GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN`, `GARAGE_METRICS_TOKEN`
-- `S3_ACCESS_KEY`, `S3_SECRET_KEY` (≥16 chars — Garage rejects shorter secrets), `S3_BUCKET`
-- `VITE_API_URL` — public API URL baked into the admin build (**enable “Available at Buildtime”** for this one)
+- `S3_ACCESS_KEY`, `S3_SECRET_KEY` (≥16 chars — Garage rejects shorter secrets such as `minioadmin`), `S3_BUCKET`
+- `VITE_API_URL=https://orida.tolano.app` — baked into the admin image (**enable “Available at Buildtime”**)
 
-Set these for the in-stack Garage (not MinIO localhost defaults):
+In-stack Garage (not MinIO localhost defaults):
 
 ```env
 S3_ENDPOINT=http://garage:3900
 S3_REGION=garage
 ```
 
-Garage does **not** expand `${ENV}` inside TOML. Secrets come from env (`GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN`) and override the defaults in the compose `configs:` block.
+Garage does **not** expand `${ENV}` inside TOML. Env vars `GARAGE_RPC_SECRET` / `GARAGE_ADMIN_TOKEN` override the compose `configs:` defaults.
 
-`GARAGE_RPC_SECRET` must be **64 hex characters** (`openssl rand -hex 32`). Use `S3_REGION=garage` so SigV4 matches `[s3_api].s3_region`. Do **not** use `minioadmin` as the secret — it is only 10 characters and Garage will crash-loop.
+`GARAGE_RPC_SECRET` must be **64 hex characters** (`openssl rand -hex 32`). `S3_REGION` must match `[s3_api].s3_region` (`garage`).
+
+Postgres only applies `POSTGRES_PASSWORD` on first volume init. If `password authentication failed`, either match `DATABASE_URL` to the original password or wipe `pgdata` and redeploy with matching values.
 
 If an older Coolify deploy left a directory at `/etc/garage.toml`, remove that mount/volume, then redeploy.
 
