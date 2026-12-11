@@ -41,7 +41,7 @@ Garage starts with `--single-node --default-bucket` and creates the layout, acce
 
 Point Coolify at [`docker-compose.yml`](docker-compose.yml). Services: `postgres`, `garage`, `api`, `worker`, `admin`.
 
-Required env (generate Garage secrets with `./docker/garage/generate-secrets.sh`):
+Required Coolify env (generate Garage secrets with `./docker/garage/generate-secrets.sh`):
 
 - `POSTGRES_PASSWORD`
 - `DATABASE_URL` — e.g. `postgres://orida:<password>@postgres:5432/orida`
@@ -50,7 +50,7 @@ Required env (generate Garage secrets with `./docker/garage/generate-secrets.sh`
 - `SMS_PROVIDER` / `PAYMENT_PROVIDER` — not `dev` in production
 - `GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN`, `GARAGE_METRICS_TOKEN`
 - `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`
-- `VITE_API_URL` — public API URL baked into the admin build
+- `VITE_API_URL` — public API URL baked into the admin build (**enable “Available at Buildtime”** for this one)
 
 Defaults inside the stack:
 
