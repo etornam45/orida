@@ -27,7 +27,7 @@ const envSchema = z.object({
   TRUST_PROXY: boolFromEnv,
   GIT_SHA: z.string().default('dev'),
   S3_ENDPOINT: z.string().default('http://localhost:9000'),
-  S3_REGION: z.string().default('us-east-1'),
+  S3_REGION: z.string().default('garage'),
   S3_BUCKET: z.string().default('orida'),
   S3_ACCESS_KEY: z.string().default('minioadmin'),
   S3_SECRET_KEY: z.string().default('minioadminminioadmin'),

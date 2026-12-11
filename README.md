@@ -35,7 +35,7 @@ docker compose -f docker-compose.dev.yml up -d --build
 | Garage S3 API | `9090` | Bucket `orida`, path-style access |
 | Admin UI | `5173` | Static nginx build; `VITE_API_URL` default `http://localhost:3000` |
 
-Garage starts with `--single-node --default-bucket` and creates the layout, access key, and bucket from `S3_*` env vars. Config is built into `orida-garage:dev` (no bind-mount of `garage.toml`).
+Garage starts with `--single-node --default-bucket` and creates the layout, access key, and bucket from `S3_*` env vars. Config is injected via Compose `configs:` to `/etc/garage.toml` (Coolify-safe; no bind-mount).
 
 ### Production / Coolify
 
@@ -58,11 +58,11 @@ Defaults inside the stack:
 S3_ENDPOINT=http://garage:3900
 ```
 
-Garage does **not** expand `${ENV}` inside TOML. The image embeds config at `/etc/garage/garage.toml` (avoids Coolify poisoning `/etc/garage.toml` as a directory from older bind mounts).
+Garage does **not** expand `${ENV}` inside TOML. Secrets come from env (`GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN`) and override the defaults in the compose `configs:` block.
 
-`GARAGE_RPC_SECRET` must be **64 hex characters** (`openssl rand -hex 32`). A base64 admin token in that field will crash the container immediately.
+`GARAGE_RPC_SECRET` must be **64 hex characters** (`openssl rand -hex 32`). Use `S3_REGION=garage` so SigV4 matches `[s3_api].s3_region`.
 
-If Garage stays unhealthy, check its logs, then remove any Coolify volume/mount targeting `/etc/garage.toml` and redeploy.
+If an older Coolify deploy left a directory at `/etc/garage.toml`, remove that mount/volume, then redeploy.
 
 ## Run the apps
 

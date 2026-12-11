@@ -1,21 +1,18 @@
-# Baked into the Garage image. Override secrets in Coolify with env vars from
-# ./docker/garage/generate-secrets.sh (rpc_secret must be 64 hex chars).
 metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
 db_engine = "sqlite"
+metadata_auto_snapshot_interval = "6h"
 
 replication_factor = 1
+compression_level = 2
 
 rpc_bind_addr = "[::]:3901"
-rpc_public_addr = "127.0.0.1:3901"
-# Fallback so the node can boot if Coolify env interpolation leaves secrets empty.
-# Override in production via GARAGE_RPC_SECRET.
-rpc_secret = "56df063a18b1eb2f884c50af576d63b1e17eef4813e25514f5157c2fbc47f823"
+rpc_public_addr = "garage:3901"
+rpc_secret = "0000000000000000000000000000000000000000000000000000000000000001"
 
 [s3_api]
-s3_region = "us-east-1"
+s3_region = "garage"
 api_bind_addr = "[::]:3900"
-root_domain = ".s3.garage.localhost"
 
 [s3_web]
 bind_addr = "[::]:3902"
@@ -24,6 +21,5 @@ index = "index.html"
 
 [admin]
 api_bind_addr = "[::]:3903"
-# Override via GARAGE_ADMIN_TOKEN / GARAGE_METRICS_TOKEN.
-admin_token = "3CZU+3ULjG6R2DRHfias7gCQNuYQ2FEhEdqiarloQiY="
-metrics_token = "dev-only-garage-metrics-token-change-me"
+admin_token = "dev-admin-token-not-secret"
+metrics_token = "dev-metrics-token-not-secret"

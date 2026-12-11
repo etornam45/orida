@@ -1,8 +1,7 @@
 # Production (Coolify). Set secrets in Coolify env — do not commit them.
-# Avoid ${VAR:?...} here: Coolify's `compose build` only loads build-time env,
-# so required-interpolation fails for runtime-only variables. The API validates
-# production config on boot; Garage fails fast if secrets are missing.
-# Garage config is baked into the image (no bind-mount of garage.toml).
+# Avoid ${VAR:?...} here: Coolify's `compose build` only loads build-time env.
+# Garage config is injected via Compose `configs:` (same pattern as Coolify-safe
+# deployments) so /etc/garage.toml is never a poisoned bind-mount directory.
 
 x-api-env: &api-env
   NODE_ENV: production
@@ -16,7 +15,7 @@ x-api-env: &api-env
   ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
   TRUST_PROXY: ${TRUST_PROXY:-true}
   S3_ENDPOINT: ${S3_ENDPOINT:-http://garage:3900}
-  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_REGION: ${S3_REGION:-garage}
   S3_BUCKET: ${S3_BUCKET:-orida}
   S3_ACCESS_KEY: ${S3_ACCESS_KEY}
   S3_SECRET_KEY: ${S3_SECRET_KEY}
@@ -57,28 +56,30 @@ services:
     restart: unless-stopped
 
   garage:
-    build: ./docker/garage
+    image: dxflrs/garage:v2.6.0
     command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
-      GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"
-      GARAGE_CONFIG_FILE: /etc/garage/garage.toml
-      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-56df063a18b1eb2f884c50af576d63b1e17eef4813e25514f5157c2fbc47f823}
-      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-3CZU+3ULjG6R2DRHfias7gCQNuYQ2FEhEdqiarloQiY=}
-      GARAGE_METRICS_TOKEN: ${GARAGE_METRICS_TOKEN:-dev-only-garage-metrics-token-change-me}
-      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
-      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY:-minioadminminioadmin}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY}
       GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-orida}
-    # Reachable on the Coolify/Docker network as http://garage:3900
-    ports:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+      GARAGE_METRICS_TOKEN: ${GARAGE_METRICS_TOKEN:-}
+      RUST_LOG: garage=info
+    expose:
       - "3900"
+    configs:
+      - source: garage_toml
+        target: /etc/garage.toml
     volumes:
-      - garagedata:/var/lib/garage
+      - garagemeta:/var/lib/garage/meta
+      - garagedata:/var/lib/garage/data
     healthcheck:
       test: ["CMD", "/garage", "status"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 12
-      start_period: 30s
+      retries: 20
+      start_period: 10s
     restart: unless-stopped
 
   api:
@@ -88,7 +89,7 @@ services:
       target: api
     environment:
       <<: *api-env
-    ports:
+    expose:
       - "3000"
     depends_on:
       postgres:
@@ -134,9 +135,8 @@ services:
       context: .
       dockerfile: apps/admin/Dockerfile
       args:
-        # Mark VITE_API_URL as "Available at Buildtime" in Coolify.
         VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
-    ports:
+    expose:
       - "8080"
     depends_on:
       api:
@@ -149,6 +149,36 @@ services:
       start_period: 5s
     restart: unless-stopped
 
+configs:
+  garage_toml:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "sqlite"
+      metadata_auto_snapshot_interval = "6h"
+
+      replication_factor = 1
+      compression_level = 2
+
+      rpc_bind_addr = "[::]:3901"
+      rpc_public_addr = "garage:3901"
+      rpc_secret = "0000000000000000000000000000000000000000000000000000000000000001"
+
+      [s3_api]
+      s3_region = "garage"
+      api_bind_addr = "[::]:3900"
+
+      [s3_web]
+      bind_addr = "[::]:3902"
+      root_domain = ".web.garage.localhost"
+      index = "index.html"
+
+      [admin]
+      api_bind_addr = "[::]:3903"
+      admin_token = "dev-admin-token-not-secret"
+      metrics_token = "dev-metrics-token-not-secret"
+
 volumes:
   pgdata:
+  garagemeta:
   garagedata:
