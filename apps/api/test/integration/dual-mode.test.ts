@@ -18,7 +18,7 @@ function orderBody() {
 
 beforeEach(async () => {
   await resetDatabase()
-  resetRateLimits()
+  await resetRateLimits()
 })
 
 describe('account model', () => {

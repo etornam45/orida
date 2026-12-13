@@ -9,12 +9,13 @@ const point = t.Object({
   lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
   lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),
   text: t.Optional(t.String({ maxLength: 200 })),
+  source: t.Optional(t.Literal('mapbox')),
 })
 
 export const quoteRoutes = new Elysia({ prefix: '/quotes' }).use(auth).post(
   '/',
-  ({ user, body }) => {
-    if (!checkRateLimit(`quotes:${user.id}`, 60, 60_000).allowed) {
+  async ({ user, body }) => {
+    if (!(await checkRateLimit(`quotes:${user.id}`, 60, 60_000)).allowed) {
       throw ApiError.rateLimited()
     }
     return service.createQuote(body)

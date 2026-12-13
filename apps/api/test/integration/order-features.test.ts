@@ -12,7 +12,7 @@ let rider: Awaited<ReturnType<typeof loginAsRider>>
 
 beforeEach(async () => {
   await resetDatabase()
-  resetRateLimits()
+  await resetRateLimits()
   customer = await loginAs()
   rider = await loginAsRider()
 })

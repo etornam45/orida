@@ -42,7 +42,7 @@ async function createRiderOffer(orderId: string, riderToken: string, price = 500
 
 beforeEach(async () => {
   await resetDatabase()
-  resetRateLimits()
+  await resetRateLimits()
   session = await loginAs()
 })
 

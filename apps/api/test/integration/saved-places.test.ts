@@ -11,7 +11,7 @@ let userId = ''
 
 beforeEach(async () => {
   await resetDatabase()
-  resetRateLimits()
+  await resetRateLimits()
   const session = await loginAs()
   token = session.token
   userId = session.user.id

@@ -1,9 +1,13 @@
 import { sql } from '../src/db/client'
 
 export async function resetDatabase(): Promise<void> {
+  const [database] = await sql<{ name: string }[]>`SELECT current_database() AS name`
+  if (!database?.name.endsWith('_test')) {
+    throw new Error(`Refusing to reset database ${database?.name ?? 'unknown'}`)
+  }
   await sql`
     TRUNCATE TABLE users, otp_codes, refresh_tokens, idempotency_keys, jobs, cron_state,
-      places, place_candidates, saved_places, app_config,
+      places, place_candidates, saved_places, app_config, rate_limits,
       orders, order_events, order_photos, offers, ratings, location_pings,
       rider_profiles, rider_documents, vehicles,
       rider_accounts, rider_topups, ledger_entries, webhook_events,

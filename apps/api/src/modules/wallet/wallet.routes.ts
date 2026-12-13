@@ -9,8 +9,8 @@ import { auth, memberRoles } from '../../plugins/auth'
 import * as paymentsService from '../payments/payments.service'
 import * as service from './wallet.service'
 
-function limit(key: string, max: number, windowMs: number): void {
-  if (!checkRateLimit(key, max, windowMs).allowed) throw ApiError.rateLimited()
+async function limit(key: string, max: number, windowMs: number): Promise<void> {
+  if (!(await checkRateLimit(key, max, windowMs)).allowed) throw ApiError.rateLimited()
 }
 
 function requireUuid(id: string): void {
@@ -53,7 +53,7 @@ export const walletRoutes = new Elysia({ prefix: '/rider/wallet' })
   .post(
     '/topups',
     async ({ user, body, headers, set }) => {
-      limit(`wallet:topup:${user.id}`, 5, 60_000)
+      await limit(`wallet:topup:${user.id}`, 5, 60_000)
       const idempotencyKey = requireIdempotencyKey(headers)
       set.status = 202
       return paymentsService.initiateTopup(user.id, {
@@ -95,7 +95,7 @@ export const adminWalletRoutes = new Elysia({ prefix: '/admin/riders' })
   .post(
     '/:id/wallet/cash-topup',
     async ({ params, body, headers, user }) => {
-      limit(`admin:wallet:${user.id}`, 60, 60_000)
+      await limit(`admin:wallet:${user.id}`, 60, 60_000)
       if (!isUuid(params.id)) throw new ApiError('NOT_FOUND', 404, 'Rider not found')
       const key = headers['idempotency-key'] ?? `admin-cash-${newId()}`
       const entry = await service.cashTopup({
@@ -119,7 +119,7 @@ export const adminWalletRoutes = new Elysia({ prefix: '/admin/riders' })
   .post(
     '/:id/wallet/adjust',
     async ({ params, body, headers, user }) => {
-      limit(`admin:wallet:${user.id}`, 60, 60_000)
+      await limit(`admin:wallet:${user.id}`, 60, 60_000)
       if (!isUuid(params.id)) throw new ApiError('NOT_FOUND', 404, 'Rider not found')
 
       const signed =
@@ -154,7 +154,7 @@ export const adminWalletRoutes = new Elysia({ prefix: '/admin/riders' })
   .patch(
     '/:id/credit-limit',
     async ({ params, body, user }) => {
-      limit(`admin:wallet:${user.id}`, 60, 60_000)
+      await limit(`admin:wallet:${user.id}`, 60, 60_000)
       if (!isUuid(params.id)) throw new ApiError('NOT_FOUND', 404, 'Rider not found')
       return service.setCreditLimit({
         riderId: params.id,

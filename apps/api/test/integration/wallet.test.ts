@@ -7,7 +7,7 @@ let admin: Awaited<ReturnType<typeof loginAsAdmin>>
 
 beforeEach(async () => {
   await resetDatabase()
-  resetRateLimits()
+  await resetRateLimits()
   rider = await loginAsRider()
   admin = await loginAsAdmin()
 })

@@ -47,7 +47,7 @@ async function createOffer(
 
 beforeEach(async () => {
   await resetDatabase()
-  resetRateLimits()
+  await resetRateLimits()
   customer = await loginAs()
   order = await createOrder()
 })

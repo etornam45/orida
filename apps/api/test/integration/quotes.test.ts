@@ -18,7 +18,7 @@ let token = ''
 
 beforeEach(async () => {
   await resetDatabase()
-  resetRateLimits()
+  await resetRateLimits()
   token = (await loginAs()).token
   await sql`
     INSERT INTO places (id, name, point, source)

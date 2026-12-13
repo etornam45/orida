@@ -48,7 +48,7 @@ async function setupOrderWithOffer(): Promise<void> {
 
 beforeEach(async () => {
   await resetDatabase()
-  resetRateLimits()
+  await resetRateLimits()
   await setupOrderWithOffer()
 })
 

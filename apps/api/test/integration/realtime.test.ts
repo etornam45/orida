@@ -40,7 +40,7 @@ async function waitForFrame(
 }
 
 beforeAll(async () => {
-  resetRateLimits()
+  await resetRateLimits()
   await resetDatabase()
   startRealtimeListener()
   instance = app.listen({ port: 0, hostname: '127.0.0.1' })

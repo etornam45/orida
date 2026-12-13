@@ -5,8 +5,8 @@ import { auth, memberRoles } from '../../plugins/auth'
 import * as ordersService from '../orders/orders.service'
 import * as service from './riders.service'
 
-function limit(key: string, max: number, windowMs: number): void {
-  if (!checkRateLimit(key, max, windowMs).allowed) throw ApiError.rateLimited()
+async function limit(key: string, max: number, windowMs: number): Promise<void> {
+  if (!(await checkRateLimit(key, max, windowMs)).allowed) throw ApiError.rateLimited()
 }
 
 const docType = t.Union([
@@ -21,8 +21,8 @@ export const riderRoutes = new Elysia({ prefix: '/rider' })
   .use(auth)
   .post(
     '/apply',
-    ({ user, body }) => {
-      limit(`rider:apply:${user.id}`, 5, 60_000)
+    async ({ user, body }) => {
+      await limit(`rider:apply:${user.id}`, 5, 60_000)
       return service.apply(user.id, body)
     },
     {
@@ -41,8 +41,8 @@ export const riderRoutes = new Elysia({ prefix: '/rider' })
   .get('/me', ({ user }) => service.me(user.id), { auth: memberRoles })
   .post(
     '/documents',
-    ({ user, body }) => {
-      limit(`rider:documents:${user.id}`, 20, 60_000)
+    async ({ user, body }) => {
+      await limit(`rider:documents:${user.id}`, 20, 60_000)
       return service.addDocument(user.id, body)
     },
     {
@@ -57,8 +57,8 @@ export const riderRoutes = new Elysia({ prefix: '/rider' })
   .get('/documents', ({ user }) => service.listDocuments(user.id), { auth: memberRoles })
   .put(
     '/presence',
-    ({ user, body }) => {
-      limit(`rider:presence:${user.id}`, 120, 60_000)
+    async ({ user, body }) => {
+      await limit(`rider:presence:${user.id}`, 120, 60_000)
       return service.setPresence(user.id, body)
     },
     {
@@ -72,8 +72,8 @@ export const riderRoutes = new Elysia({ prefix: '/rider' })
   )
   .get(
     '/requests',
-    ({ user, query }) => {
-      limit(`rider:requests:${user.id}`, 60, 60_000)
+    async ({ user, query }) => {
+      await limit(`rider:requests:${user.id}`, 60, 60_000)
       return ordersService.listAvailableOrders(user, query)
     },
     {

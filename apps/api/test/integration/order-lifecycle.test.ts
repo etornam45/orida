@@ -12,7 +12,7 @@ let order: any
 
 beforeEach(async () => {
   await resetDatabase()
-  resetRateLimits()
+  await resetRateLimits()
   customer = await loginAs()
   rider = await loginAsRider()
 

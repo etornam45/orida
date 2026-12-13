@@ -1,34 +1,41 @@
-type Bucket = { count: number; resetAt: number }
-
-const buckets = new Map<string, Bucket>()
+import { sql } from '../db/client'
 
 export type RateLimitResult = { allowed: boolean; remaining: number; retryAfterMs: number }
 
-export function checkRateLimit(key: string, limit: number, windowMs: number): RateLimitResult {
-  const now = Date.now()
-  const bucket = buckets.get(key)
-
-  if (!bucket || bucket.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs })
+export async function checkRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+): Promise<RateLimitResult> {
+  const resetAt = new Date(Date.now() + windowMs).toISOString()
+  const [row] = await sql<{ count: number; reset_at: Date | string }[]>`
+    INSERT INTO rate_limits (key, count, reset_at)
+    VALUES (${key}, 1, ${resetAt}::timestamptz)
+    ON CONFLICT (key) DO UPDATE SET
+      count = CASE
+        WHEN rate_limits.reset_at <= now() THEN 1
+        ELSE rate_limits.count + 1
+      END,
+      reset_at = CASE
+        WHEN rate_limits.reset_at <= now() THEN ${resetAt}::timestamptz
+        ELSE rate_limits.reset_at
+      END
+    RETURNING count, reset_at
+  `
+  if (!row) {
     return { allowed: true, remaining: limit - 1, retryAfterMs: 0 }
   }
 
-  if (bucket.count >= limit) {
-    return { allowed: false, remaining: 0, retryAfterMs: bucket.resetAt - now }
+  const count = Number(row.count)
+  const resetMs = new Date(row.reset_at).getTime()
+  const allowed = count <= limit
+  return {
+    allowed,
+    remaining: Math.max(0, limit - count),
+    retryAfterMs: allowed ? 0 : Math.max(0, resetMs - Date.now()),
   }
-
-  bucket.count += 1
-  return { allowed: true, remaining: limit - bucket.count, retryAfterMs: 0 }
 }
 
-export function resetRateLimits(): void {
-  buckets.clear()
+export async function resetRateLimits(): Promise<void> {
+  await sql`TRUNCATE rate_limits`
 }
-
-const cleanup = setInterval(() => {
-  const now = Date.now()
-  for (const [key, bucket] of buckets) {
-    if (bucket.resetAt <= now) buckets.delete(key)
-  }
-}, 60_000)
-;(cleanup as unknown as { unref?: () => void }).unref?.()
