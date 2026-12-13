@@ -2,6 +2,7 @@ import { ApiError, normalizePhone, PhoneError, type UserRole } from '@orida/shar
 import { Elysia, t } from 'elysia'
 import { sql } from '../../db/client'
 import { isUuid } from '../../lib/ids'
+import { presignGet } from '../../lib/s3'
 import { newId } from '../../lib/tokens'
 import { auth } from '../../plugins/auth'
 import * as ordersService from '../orders/orders.service'
@@ -103,8 +104,16 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
         FROM vehicles WHERE rider_id = ${params.id}
         ORDER BY plate_no LIMIT 1
       `
-      const documents = await plain(sql`
-        SELECT id, type, verified, expires_on
+      const documents = await plain(sql<
+        {
+          id: string
+          type: string
+          verified: boolean
+          expires_on: string | null
+          storage_key: string
+        }[]
+      >`
+        SELECT id, type, verified, expires_on, storage_key
         FROM rider_documents WHERE rider_id = ${params.id}
         ORDER BY created_at
       `)
@@ -119,7 +128,17 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
         ORDER BY id DESC LIMIT 8
       `)
 
-      return { ...rider, vehicle: vehicle ?? null, documents, orders, ledger }
+      return {
+        ...rider,
+        vehicle: vehicle ?? null,
+        documents: documents.map(({ storage_key, ...document }) => ({
+          ...document,
+          kind: storage_key.toLowerCase().endsWith('.pdf') ? 'pdf' : 'image',
+          url: presignGet(storage_key).url,
+        })),
+        orders,
+        ledger,
+      }
     },
     { ...adminOnly(), params: idParams },
   )
@@ -168,6 +187,30 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
       ...adminOnly(),
       params: idParams,
       body: t.Object({ reason: t.Optional(t.String({ maxLength: 500 })) }),
+    },
+  )
+  .post(
+    '/riders/:id/documents/:documentId',
+    async ({ params, body }) => {
+      if (!isUuid(params.id) || !isUuid(params.documentId)) {
+        throw ApiError.notFound('Document not found')
+      }
+      const rows = await sql`
+        UPDATE rider_documents
+        SET verified = ${body.verified}
+        WHERE id = ${params.documentId} AND rider_id = ${params.id}
+        RETURNING id, type, verified, expires_on
+      `
+      if (!rows[0]) throw ApiError.notFound('Document not found')
+      return rows[0]
+    },
+    {
+      ...adminOnly(),
+      params: t.Object({
+        id: t.String({ maxLength: 64 }),
+        documentId: t.String({ maxLength: 64 }),
+      }),
+      body: t.Object({ verified: t.Boolean() }),
     },
   )
   .post(

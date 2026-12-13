@@ -15,7 +15,7 @@ let rider: Awaited<ReturnType<typeof loginAsRider>>
 
 beforeEach(async () => {
   await resetDatabase()
-  resetRateLimits()
+  await resetRateLimits()
   admin = await loginAsAdmin()
   rider = await loginAsRider()
 })
@@ -63,6 +63,44 @@ describe('admin endpoints', () => {
     })
     expect(suspended.status).toBe(200)
     expect(suspended.body.status).toBe('suspended')
+  })
+
+  it('shows a rider document for review and records the decision', async () => {
+    const added = await apiRequest('/v1/rider/documents', {
+      method: 'POST',
+      token: rider.token,
+      body: { type: 'ghana_card', storageKey: 'uploads/document/rider/card.jpg' },
+    })
+    expect(added.status).toBe(200)
+
+    const detail = await apiRequest(`/v1/admin/riders/${rider.user.id}`, { token: admin.token })
+    expect(detail.status).toBe(200)
+    expect(detail.body.documents).toHaveLength(1)
+    expect(detail.body.documents[0]).toMatchObject({
+      id: added.body.id,
+      type: 'ghana_card',
+      verified: false,
+      kind: 'image',
+    })
+    expect(detail.body.documents[0].url).toContain('card.jpg')
+    expect(detail.body.documents[0].url).toContain('X-Amz-Signature=')
+    expect(detail.body.documents[0].storage_key).toBeUndefined()
+
+    const reviewed = await apiRequest(
+      `/v1/admin/riders/${rider.user.id}/documents/${added.body.id}`,
+      { method: 'POST', token: admin.token, body: { verified: true } },
+    )
+    expect(reviewed.status).toBe(200)
+    expect(reviewed.body.verified).toBe(true)
+
+    const again = await apiRequest(`/v1/admin/riders/${rider.user.id}`, { token: admin.token })
+    expect(again.body.documents[0].verified).toBe(true)
+
+    const missing = await apiRequest(
+      `/v1/admin/riders/${rider.user.id}/documents/not-a-document`,
+      { method: 'POST', token: admin.token, body: { verified: true } },
+    )
+    expect(missing.status).toBe(404)
   })
 
   it('returns a rider with wallet, and an empty vehicle when none is registered', async () => {

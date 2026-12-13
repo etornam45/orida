@@ -14,7 +14,14 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { get, type ListPage, post, type RiderDetail, type RiderRow } from '@/lib/api'
+import {
+  get,
+  type ListPage,
+  post,
+  type RiderDetail,
+  type RiderDocument,
+  type RiderRow,
+} from '@/lib/api'
 import { dateTime, ghs, label, localPhone } from '@/lib/format'
 import { useAction, useDialogTarget, useLoad } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
@@ -49,6 +56,57 @@ const columns: DataColumn<RiderRow>[] = [
     cell: (row) => <StatusBadge status={row.status} />,
   },
 ]
+
+function DocumentReview({
+  document,
+  busy,
+  onReview,
+}: {
+  document: RiderDocument
+  busy: boolean
+  onReview: (document: RiderDocument, verified: boolean) => void
+}) {
+  const title = label(document.type)
+  return (
+    <li className="flex flex-col gap-3 border-b py-4 last:border-b-0">
+      <div className="flex items-center justify-between gap-3">
+        <span>{title}</span>
+        <StatusBadge status={document.verified ? 'approved' : 'pending'} />
+      </div>
+      {document.kind === 'pdf' ? (
+        <a
+          href={document.url}
+          target="_blank"
+          rel="noreferrer"
+          className="text-brand underline-offset-4 hover:underline"
+        >
+          Open PDF
+        </a>
+      ) : (
+        <a
+          href={document.url}
+          target="_blank"
+          rel="noreferrer"
+          className="block overflow-hidden rounded-lg bg-muted"
+        >
+          <img src={document.url} alt={title} className="max-h-72 w-full object-contain" />
+        </a>
+      )}
+      {document.expires_on ? (
+        <p className="text-caption text-muted-foreground">Expires {document.expires_on}</p>
+      ) : null}
+      <Button
+        size="sm"
+        variant={document.verified ? 'secondary' : 'default'}
+        className="self-start"
+        disabled={busy}
+        onClick={() => onReview(document, !document.verified)}
+      >
+        {document.verified ? 'Mark pending' : 'Verify'}
+      </Button>
+    </li>
+  )
+}
 
 function OnlineStatus({ online }: { online: boolean }) {
   return (
@@ -161,6 +219,19 @@ export function RidersPage() {
         }}
         onReject={() => ask('reject')}
         onSuspend={() => ask('suspend')}
+        onReview={(document, verified) => {
+          const rider = sheet.target
+          if (!rider) return
+          void action
+            .run(
+              () =>
+                post(`/admin/riders/${rider.user_id}/documents/${document.id}`, { verified }),
+              `${label(document.type)} ${verified ? 'verified' : 'marked pending'}`,
+            )
+            .then((ok) => {
+              if (ok) setStamp((value) => value + 1)
+            })
+        }}
       />
 
       <Dialog open={reasonDialog.open} onOpenChange={reasonDialog.setOpen}>
@@ -207,6 +278,7 @@ function RiderSheet({
   onApprove,
   onReject,
   onSuspend,
+  onReview,
 }: {
   rider: RiderRow | null
   open: boolean
@@ -216,6 +288,7 @@ function RiderSheet({
   onApprove: () => void
   onReject: () => void
   onSuspend: () => void
+  onReview: (document: RiderDocument, verified: boolean) => void
 }) {
   const detail = useLoad(
     () => (rider ? get<RiderDetail>(`/admin/riders/${rider.user_id}`) : Promise.resolve(null)),
@@ -259,7 +332,7 @@ function RiderSheet({
           <Skeleton className="h-4 w-3/4" />
         </div>
       ) : record ? (
-        <RiderBody record={record} />
+        <RiderBody record={record} busy={busy} onReview={onReview} />
       ) : detail.error ? (
         <p className="py-5 text-body text-destructive">{detail.error}</p>
       ) : null}
@@ -267,7 +340,15 @@ function RiderSheet({
   )
 }
 
-function RiderBody({ record }: { record: RiderDetail }) {
+function RiderBody({
+  record,
+  busy,
+  onReview,
+}: {
+  record: RiderDetail
+  busy: boolean
+  onReview: (document: RiderDocument, verified: boolean) => void
+}) {
   return (
     <>
       <DetailSection title="Profile">
@@ -304,10 +385,12 @@ function RiderBody({ record }: { record: RiderDetail }) {
         ) : (
           <ul className="flex flex-col">
             {record.documents.map((document) => (
-              <li key={document.id} className="flex items-center justify-between gap-3 py-2">
-                <span>{label(document.type)}</span>
-                <StatusBadge status={document.verified ? 'approved' : 'pending'} />
-              </li>
+              <DocumentReview
+                key={document.id}
+                document={document}
+                busy={busy}
+                onReview={onReview}
+              />
             ))}
           </ul>
         )}

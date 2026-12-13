@@ -23,7 +23,7 @@ export interface PresignedUpload {
   headers: Record<string, string>
 }
 
-export function presignPut(storageKey: string, contentType: string): PresignedUpload {
+function presign(method: 'GET' | 'PUT', storageKey: string): { url: string; expiresAt: string } {
   const endpoint = new URL(env.S3_ENDPOINT)
   const pathStyle = env.S3_FORCE_PATH_STYLE
   const host = pathStyle ? endpoint.host : `${env.S3_BUCKET}.${endpoint.host}`
@@ -47,7 +47,7 @@ export function presignPut(storageKey: string, contentType: string): PresignedUp
   const canonicalQuery = params.map(([key, value]) => `${rfc3986(key)}=${rfc3986(value)}`).join('&')
 
   const canonicalRequest = [
-    'PUT',
+    method,
     path,
     canonicalQuery,
     `host:${host}`,
@@ -71,11 +71,24 @@ export function presignPut(storageKey: string, contentType: string): PresignedUp
 
   const origin = pathStyle ? endpoint.origin : `${endpoint.protocol}//${host}`
   return {
-    uploadUrl: `${origin}${path}?${canonicalQuery}&X-Amz-Signature=${signature}`,
-    storageKey,
+    url: `${origin}${path}?${canonicalQuery}&X-Amz-Signature=${signature}`,
     expiresAt: new Date(now.getTime() + env.S3_PRESIGN_TTL_SECONDS * 1000).toISOString(),
+  }
+}
+
+export function presignPut(storageKey: string, contentType: string): PresignedUpload {
+  const signed = presign('PUT', storageKey)
+  return {
+    uploadUrl: signed.url,
+    storageKey,
+    expiresAt: signed.expiresAt,
     headers: { 'content-type': contentType },
   }
+}
+
+/** Short-lived read URL for an object that is not publicly readable. */
+export function presignGet(storageKey: string): { url: string; expiresAt: string } {
+  return presign('GET', storageKey)
 }
 
 export function publicUrl(storageKey: string): string {

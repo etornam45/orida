@@ -217,6 +217,15 @@ export interface RiderRow {
   created_at: string
 }
 
+export interface RiderDocument {
+  id: string
+  type: string
+  verified: boolean
+  expires_on: string | null
+  kind: 'image' | 'pdf'
+  url: string
+}
+
 export interface RiderDetail extends RiderRow {
   cancel_count: number
   last_seen_at: string | null
@@ -230,7 +239,7 @@ export interface RiderDetail extends RiderRow {
     color: string | null
     has_box: boolean
   } | null
-  documents: { id: string; type: string; verified: boolean; expires_on: string | null }[]
+  documents: RiderDocument[]
   orders: {
     id: string
     short_code: string
