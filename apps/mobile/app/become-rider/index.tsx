@@ -2,7 +2,10 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { useRiderDraft } from '@/lib/live'
 import { useMe } from '@/lib/use-data'
-import { Button, Screen, TextField } from '@/ui'
+import { profile } from '@/ui/illustrations'
+import { Button, FormArt, Screen, Stack, Steps, Text, TextField } from '@/ui'
+
+const STEPS = ['Name', 'Bike', 'Documents'] as const
 
 export default function RiderName() {
   const me = useMe()
@@ -13,7 +16,7 @@ export default function RiderName() {
   function next() {
     const trimmed = name.trim()
     if (trimmed.length < 2) {
-      setError('Name')
+      setError('Enter the name on your Ghana card')
       return
     }
     setFullName(trimmed)
@@ -21,8 +24,21 @@ export default function RiderName() {
   }
 
   return (
-    <Screen title="Rider" back footer={<Button label="Next" onPress={next} />}>
-      <TextField value={name} onChangeText={setName} placeholder="Name" error={error} />
+    <Screen title="Become a rider" back footer={<Button label="Next" onPress={next} />}>
+      <Stack space={32}>
+        <FormArt xml={profile} height={168} />
+        <Steps steps={STEPS} current={0} />
+        <Text variant="title">Your name</Text>
+        <TextField
+          label="Full name"
+          value={name}
+          onChangeText={setName}
+          placeholder="Kwame Mensah"
+          autoComplete="name"
+          textContentType="name"
+          error={error}
+        />
+      </Stack>
     </Screen>
   )
 }

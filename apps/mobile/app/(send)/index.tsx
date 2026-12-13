@@ -4,10 +4,11 @@ import {
   normalizePhone,
   type PackageSize,
   PhoneError,
+  proposedPriceError,
 } from '@orida/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { router } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import {
   createOrder,
@@ -35,7 +36,8 @@ import {
   type MapPoint,
   MapScreen,
   PriceCounter,
-  RouteCard,
+  PriceSkeleton,
+  RouteSearch,
   Row,
   Stack,
   Text,
@@ -129,14 +131,12 @@ export default function SendHome() {
   const quote = useQuery({
     queryKey: ['quote', pickup, dropoff, size],
     enabled: step === 'price' && pickup != null && dropoff != null,
-    queryFn: () => {
-      if (!pickup || !dropoff) throw new Error('Trip')
-      return quoteTrip({
-        pickup: { lat: pickup.lat, lng: pickup.lng, text: pickup.text },
-        dropoff: { lat: dropoff.lat, lng: dropoff.lng, text: dropoff.text },
+    queryFn: () =>
+      quoteTrip({
+        pickup: { lat: pickup!.lat, lng: pickup!.lng, text: pickup!.text },
+        dropoff: { lat: dropoff!.lat, lng: dropoff!.lng, text: dropoff!.text },
         packageSize: size,
-      })
-    },
+      }),
   })
 
   useEffect(() => {
@@ -145,10 +145,14 @@ export default function SendHome() {
 
   const request = useMutation({
     mutationFn: async () => {
-      if (!quote.data || !pickup || !dropoff) throw new Error('Quote')
-      const proposed = price
-      if (proposed == null || proposed < quote.data.price.min || proposed > quote.data.price.max) {
-        throw new Error('Price is outside the suggested range')
+      const priceError = proposedPriceError(
+        price,
+        quote.data?.price,
+        pickup != null && dropoff != null,
+      )
+      if (priceError) throw new Error(priceError)
+      if (!quote.data || !pickup || !dropoff || price == null) {
+        throw new Error('Get a price quote before placing the order.')
       }
       let receiverPhone = ''
       try {
@@ -158,20 +162,40 @@ export default function SendHome() {
         throw cause
       }
       return createOrder({
-        pickup: quote.data.pickup,
-        dropoff: quote.data.dropoff,
+        pickup: {
+          ...quote.data.pickup,
+          ...(pickup.source === 'mapbox' ? { source: 'mapbox' as const } : {}),
+        },
+        dropoff: {
+          ...quote.data.dropoff,
+          ...(dropoff.source === 'mapbox' ? { source: 'mapbox' as const } : {}),
+        },
         packageSize: size,
         receiverPhone,
         packageNote: packageNote.trim() || null,
         pickupAccuracy: pickup.accuracy,
-        proposedPrice: proposed,
+        proposedPrice: price,
       })
     },
     onSuccess: async (order) => {
       await saveDeliveryCode(order.id, order.deliveryCode)
-      // Both ends of a sent trip become recent places for next time.
-      if (pickup) remember(recentFrom(pickup))
-      if (dropoff) remember(recentFrom(dropoff))
+      // Recents use the coordinates that were actually stored on the order.
+      remember(
+        recentFrom({
+          lat: order.pickup.lat,
+          lng: order.pickup.lng,
+          text: order.pickup.text,
+          accuracy: pickup?.accuracy ?? 'exact',
+        }),
+      )
+      remember(
+        recentFrom({
+          lat: order.dropoff.lat,
+          lng: order.dropoff.lng,
+          text: order.dropoff.text,
+          accuracy: dropoff?.accuracy ?? 'landmark',
+        }),
+      )
       reset()
       setDropoffConfirmed(false)
       setPrice(null)
@@ -314,23 +338,11 @@ export default function SendHome() {
             onPackageNote={setPackageNote}
             quote={quote.data ?? null}
             loading={quote.isLoading}
-            error={error ?? (quote.error ? errorText(quote.error) : null)}
-            pending={request.isPending}
-            onRequest={submit}
           />
         ) : (
           <>
             <View style={{ flex: 1 }}>
               <Stack space={8}>
-                {step === 'dropoff' && pickup ? (
-                  <RouteCard
-                    from={pickup.text}
-                    to={dropoff?.text}
-                    toPlaceholder="Move the pin or search"
-                    onPressFrom={clearPickup}
-                    onPressTo={() => openSearch('dropoff')}
-                  />
-                ) : null}
                 {step === 'pickup' ? (
                   <>
                     <View style={{ paddingBottom: 8 }}>
@@ -391,32 +403,55 @@ export default function SendHome() {
                 ) : null}
               </Stack>
             </View>
+          </>
+        )
+      }
+      sheetKey={step}
+      sheetSnap={step === 'price' ? 'raised' : 'half'}
+      sheetSnapToken={step}
+      sheetFooter={
+        step === 'dropoff' ? (
+          <Stack space={8}>
             {error ? (
               <Text variant="caption" tone="danger">
                 {error}
               </Text>
             ) : null}
-            {step === 'dropoff' ? (
-              <View style={{ paddingTop: 16 }}>
-                <Button
-                  label="Next"
-                  onPress={() => setDropoffConfirmed(true)}
-                  disabled={!dropoff}
-                />
-              </View>
+            <Button label="Next" onPress={() => setDropoffConfirmed(true)} disabled={!dropoff} />
+          </Stack>
+        ) : step === 'price' ? (
+          <Stack space={8}>
+            {error || quote.error ? (
+              <Text variant="caption" tone="danger">
+                {error ?? errorText(quote.error)}
+              </Text>
             ) : null}
-          </>
-        )
+            <Button
+              label="Request"
+              onPress={submit}
+              disabled={request.isPending || !quote.data}
+            />
+          </Stack>
+        ) : undefined
       }
-      sheetKey={step}
       sheetHeader={
         step === 'price' ? (
-          <Text variant="title">Choose your price</Text>
+          <View />
         ) : (
-          <SearchButton
-            label={step === 'pickup' ? (pinPlace?.text ?? 'Where from?') : 'Where to?'}
-            onPress={() => openSearch(target)}
-          />
+          step === 'dropoff' && pickup ? (
+            <RouteSearch
+              from={pickup.text}
+              onPressFrom={clearPickup}
+              to={dropoff?.text}
+              toPlaceholder="Where to?"
+              onPressTo={() => openSearch('dropoff')}
+            />
+          ) : (
+            <SearchButton
+              label={pinPlace?.text ?? 'Where from?'}
+              onPress={() => openSearch('pickup')}
+            />
+          )
         )
       }
     />
@@ -456,9 +491,6 @@ function PriceSheet({
   onPackageNote,
   quote,
   loading,
-  error,
-  pending,
-  onRequest,
 }: {
   price: number | null
   onPrice: (value: number) => void
@@ -468,9 +500,6 @@ function PriceSheet({
   onPackageNote: (value: string) => void
   quote: { price: { min: number; max: number; suggested: number } } | null
   loading: boolean
-  error: string | null
-  pending: boolean
-  onRequest: () => void
 }) {
   const [contactError, setContactError] = useState<string | null>(null)
 
@@ -485,91 +514,86 @@ function PriceSheet({
   }
 
   return (
-    <View style={{ flex: 1, gap: 16 }}>
-      <View style={{ flex: 1 }}>
-        <Stack space={16}>
-          {quote ? (
-            <PriceCounter
-              value={price ?? quote.price.suggested}
-              min={quote.price.min}
-              max={quote.price.max}
-              suggested={quote.price.suggested}
-              onChange={onPrice}
-            />
-          ) : loading ? (
-            <Text variant="body" tone="muted">
-              Getting prices
-            </Text>
-          ) : null}
-          <WeightNotice />
-          <Row space={8}>
-            <View style={{ flex: 1 }}>
-              <TextField
-                value={phone}
-                onChangeText={(value) => {
-                  setContactError(null)
-                  onPhone(value)
-                }}
-                keyboardType="phone-pad"
-                placeholder="Receiver phone"
-                error={contactError}
-              />
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Choose receiver from contacts"
-              onPress={() => void chooseContact()}
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 8,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: colors.primarySoft,
-              }}
-            >
-              <IconDuotone name="users" color={colors.primary} size={24} />
-            </Pressable>
-          </Row>
-          <TextField
-            value={packageNote}
-            onChangeText={onPackageNote}
-            maxLength={500}
-            placeholder="Note for the rider (optional)"
+    <Stack space={16}>
+      <SoftCard>
+        <Text variant="title" align="center" style={{ fontWeight: '700' }}>
+          Choose your price
+        </Text>
+        {quote ? (
+          <PriceCounter
+            value={price ?? quote.price.suggested}
+            min={quote.price.min}
+            max={quote.price.max}
+            suggested={quote.price.suggested}
+            onChange={onPrice}
+            onSoft
           />
-          {error ? (
-            <Text variant="caption" tone="danger">
-              {error}
-            </Text>
-          ) : null}
-        </Stack>
-      </View>
-      <Button label="Request" onPress={onRequest} disabled={pending || !quote} />
+        ) : loading ? (
+          <View style={{ alignItems: 'center' }}>
+            <PriceSkeleton />
+          </View>
+        ) : null}
+      </SoftCard>
+      <WeightNotice />
+      <Row space={8}>
+        <View style={{ flex: 1 }}>
+          <TextField
+            value={phone}
+            onChangeText={(value) => {
+              setContactError(null)
+              onPhone(value)
+            }}
+            keyboardType="phone-pad"
+            placeholder="Receiver phone"
+            error={contactError}
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Choose receiver from contacts"
+          onPress={() => void chooseContact()}
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 8,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: colors.primarySoft,
+          }}
+        >
+          <IconDuotone name="users" color={colors.primary} size={24} />
+        </Pressable>
+      </Row>
+      <TextField
+        value={packageNote}
+        onChangeText={onPackageNote}
+        maxLength={500}
+        placeholder="Note for the rider (optional)"
+      />
+    </Stack>
+  )
+}
+
+function SoftCard({ children }: { children: ReactNode }) {
+  return (
+    <View style={{ gap: 16, padding: 16, borderRadius: 8, backgroundColor: colors.primarySoft }}>
+      {children}
     </View>
   )
 }
 
 function WeightNotice() {
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 16,
-        padding: 16,
-        borderRadius: 8,
-        backgroundColor: colors.primarySoft,
-      }}
-    >
-      <IconDuotone name="package" color={colors.primary} size={24} />
-      <View style={{ flex: 1 }}>
-        <Text variant="body" style={{ fontWeight: '500' }}>
-          {`Max weight ${MAX_PACKAGE_WEIGHT_KG} kg`}
-        </Text>
-        <Text variant="caption" tone="muted">
-          Riders cannot take heavier packages
-        </Text>
+    <SoftCard>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <IconDuotone name="package" color={colors.primary} size={24} />
+        <View style={{ flex: 1 }}>
+          <Text variant="title">{`Max weight ${MAX_PACKAGE_WEIGHT_KG} kg`}</Text>
+          <Text variant="caption" tone="muted">
+            Riders cannot take heavier packages
+          </Text>
+        </View>
       </View>
-    </View>
+    </SoftCard>
   )
 }

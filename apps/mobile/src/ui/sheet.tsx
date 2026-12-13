@@ -19,7 +19,7 @@ const HANDLE_AREA = HANDLE_TOP + HANDLE_HEIGHT + HANDLE_GAP
 const FLING_MS = 180
 const SNAP_MS = 200
 
-export type SheetSnap = 'peek' | 'half' | 'full'
+export type SheetSnap = 'peek' | 'half' | 'raised' | 'full'
 
 function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value))
@@ -70,12 +70,15 @@ function Handle() {
  */
 export function Sheet({
   header,
+  footer,
   defaultSnap = 'half',
   snap,
   snapToken,
   children,
 }: {
   header?: ReactNode
+  // Stays fully visible at every snap. The sheet cannot collapse below the header plus this.
+  footer?: ReactNode
   defaultSnap?: SheetSnap
   // Moves the sheet to this snap whenever `snap` or `snapToken` changes (not on every
   // render), so the user's own drags stick until the next change.
@@ -90,10 +93,16 @@ export function Sheet({
   // below it and keeps the full inset.
   const bottomPad = header ? space[8] : Math.max(insets.bottom, space[16])
   const offset = useRef(new Animated.Value(8)).current
+  // Measured so peek always includes the real header and footer.
+  const [headerHeight, setHeaderHeight] = useState<number>(controlHeight)
+  const [footerHeight, setFooterHeight] = useState(0)
 
+  const chrome = HANDLE_AREA + headerHeight + footerHeight + bottomPad
   const snaps = {
-    peek: HANDLE_AREA + controlHeight + bottomPad,
-    half: Math.round(windowHeight * 0.45),
+    peek: chrome,
+    // Half stays at least as tall as the header and footer, so the action is never clipped.
+    half: Math.max(Math.round(windowHeight * 0.45), chrome),
+    raised: Math.max(Math.round(windowHeight * 0.62), chrome),
     full: Math.round(windowHeight * 0.8),
   }
   const snapsRef = useRef(snaps)
@@ -142,7 +151,7 @@ export function Sheet({
         const s = snapsRef.current
         const projected = clamp(start.current - gesture.dy - gesture.vy * FLING_MS, s.peek, s.full)
         Animated.timing(height, {
-          toValue: nearest(projected, [s.peek, s.half, s.full]),
+          toValue: nearest(projected, [s.peek, s.half, s.raised, s.full]),
           duration: SNAP_MS,
           useNativeDriver: false,
         }).start()
@@ -185,11 +194,22 @@ export function Sheet({
       <Animated.View
         style={[
           shellStyle(bottomPad),
-          { paddingTop: space[8], transform: [{ translateY: offset }] },
+          {
+            paddingTop: space[8],
+            maxHeight: Math.round(windowHeight * 0.8),
+            transform: [{ translateY: offset }],
+          },
         ]}
       >
         <Handle />
-        {children}
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          style={{ flexGrow: 0 }}
+        >
+          {children}
+        </ScrollView>
+        {footer ? <View style={{ paddingTop: space[16] }}>{footer}</View> : null}
       </Animated.View>
     )
   }
@@ -201,7 +221,9 @@ export function Sheet({
     >
       <View style={{ paddingTop: HANDLE_TOP }} {...headerPan.panHandlers}>
         <Handle />
-        {header}
+        <View onLayout={(event) => setHeaderHeight(event.nativeEvent.layout.height)}>
+          {header}
+        </View>
       </View>
       <View style={{ flex: 1, overflow: 'hidden', paddingTop: space[16] }}>
         <ScrollView
@@ -229,6 +251,14 @@ export function Sheet({
           {children}
         </ScrollView>
       </View>
+      {footer ? (
+        <View
+          style={{ paddingTop: space[16] }}
+          onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+        >
+          {footer}
+        </View>
+      ) : null}
     </Animated.View>
   )
 }

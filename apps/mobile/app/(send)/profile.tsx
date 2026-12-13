@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { Animated, Easing, View } from 'react-native'
+import { Animated, View } from 'react-native'
+import { SvgXml } from 'react-native-svg'
 import {
   deleteAccount,
   deleteSavedPlace,
@@ -15,14 +16,17 @@ import { SwitchModeButton } from '@/lib/home-mode-switch'
 import { queryKeys } from '@/lib/query'
 import type { SavedPlace } from '@/lib/types'
 import { useMe } from '@/lib/use-data'
+import { bike } from '@/ui/illustrations'
 import {
   Avatar,
+  portraitUri,
+  borderWidth,
   Button,
   colors,
   Group,
+  GroupItem,
   GroupRow,
   Icon,
-  IconDuotone,
   Screen,
   Stack,
   StatusPill,
@@ -30,9 +34,21 @@ import {
   TextField,
 } from '@/ui'
 
-const MARK = 48
-const PULSE = 72
-const PULSE_MS = 2200
+const ART_HEIGHT = 60
+
+function viewBoxRatio(xml: string): number {
+  const box = /viewBox=["']([-\d.]+)[,\s]+([-\d.]+)[,\s]+([-\d.]+)[,\s]+([-\d.]+)["']/.exec(xml)
+  const width = box ? Number(box[3]) : 1
+  const height = box ? Number(box[4]) : 1
+  if (!width || !height) return 1
+  return width / height
+}
+
+function withoutSize(xml: string): string {
+  return xml.replace(/<svg\b([^>]*)>/, (_, attrs: string) => {
+    return `<svg${attrs.replace(/\s(?:width|height)=["'][^"']*["']/g, '')}>`
+  })
+}
 
 function memberSince(iso: string | undefined): string | null {
   if (!iso) return null
@@ -43,26 +59,13 @@ function memberSince(iso: string | undefined): string | null {
 
 function RiderInviteCard({ rejected }: { rejected: boolean }) {
   const enter = useRef(new Animated.Value(0)).current
-  const pulse = useRef(new Animated.Value(0)).current
 
   useEffect(() => {
     Animated.timing(enter, { toValue: 1, duration: 260, useNativeDriver: true }).start()
   }, [enter])
 
-  useEffect(() => {
-    if (rejected) return
-    pulse.setValue(0)
-    const loop = Animated.loop(
-      Animated.timing(pulse, {
-        toValue: 1,
-        duration: PULSE_MS,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-    )
-    loop.start()
-    return () => loop.stop()
-  }, [pulse, rejected])
+  const art = withoutSize(bike)
+  const artWidth = ART_HEIGHT * viewBoxRatio(art)
 
   return (
     <Animated.View
@@ -70,79 +73,22 @@ function RiderInviteCard({ rejected }: { rejected: boolean }) {
         gap: 16,
         padding: 16,
         borderRadius: 16,
-        borderWidth: rejected ? 0 : 1,
-        borderColor: colors.hairline,
-        backgroundColor: rejected ? colors.dangerSoft : colors.white,
-        overflow: 'visible',
-        ...(rejected
-          ? null
-          : {
-              shadowColor: colors.ink,
-              shadowOpacity: 0.1,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 2 },
-              elevation: 4,
-            }),
+        backgroundColor: rejected ? colors.dangerSoft : `${colors.primary}14`,
+        overflow: 'hidden',
         opacity: enter,
         transform: [
           { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) },
         ],
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View
-          style={{
-            width: MARK,
-            height: MARK,
-            alignItems: 'center',
-            justifyContent: 'center',
-            overflow: 'visible',
-          }}
-        >
-          {!rejected ? (
-            <Animated.View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                width: PULSE,
-                height: PULSE,
-                borderRadius: PULSE / 2,
-                borderWidth: 2,
-                borderColor: colors.primary,
-                backgroundColor: colors.primary,
-                opacity: pulse.interpolate({
-                  inputRange: [0, 0.15, 1],
-                  outputRange: [0, 0.28, 0],
-                }),
-                transform: [
-                  {
-                    scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
-                  },
-                ],
-              }}
-            />
-          ) : null}
-          <View
-            style={{
-              width: MARK,
-              height: MARK,
-              borderRadius: MARK / 2,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.primarySoft,
-            }}
-          >
-            <IconDuotone name="bike" color={colors.primary} size={28} />
-          </View>
-        </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        {!rejected ? <SvgXml xml={art} width={artWidth} height={ART_HEIGHT} /> : null}
         <View style={{ flex: 1, gap: 4 }}>
-          <Text variant="title">
-            {rejected ? 'Application not approved' : 'Earn as a rider'}
-          </Text>
+          <Text variant="title">{rejected ? 'Application not approved' : 'Earn as a rider'}</Text>
           <Text variant="caption" tone="muted">
             {rejected
               ? 'Check your details and documents, then apply again.'
-              : 'Deliver packages and earn on your own time.'}
+              : 'Deliver packages and earn on your own terms.'}
           </Text>
         </View>
       </View>
@@ -163,6 +109,7 @@ export default function ProfileScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const user = me.data
+  const portrait = portraitUri(user?.fullName)
   const rider = user?.rider ?? null
   const approved = rider?.status === 'approved'
   const rating = Number(user?.ratingAvg ?? 0)
@@ -179,7 +126,7 @@ export default function ProfileScreen() {
   })
   const remove = useMutation({
     mutationFn: deleteAccount,
-    onSuccess: () => router.replace('/(auth)/phone'),
+    onSuccess: () => router.replace('/onboarding'),
     onError: (cause) => setError(errorText(cause)),
   })
   const places = useQuery({ queryKey: queryKeys.places, queryFn: listSavedPlaces })
@@ -204,7 +151,7 @@ export default function ProfileScreen() {
   })
   const signOut = useMutation({
     mutationFn: logout,
-    onSuccess: () => router.replace('/(auth)/phone'),
+    onSuccess: () => router.replace('/onboarding'),
   })
 
   function startEditing() {
@@ -216,22 +163,29 @@ export default function ProfileScreen() {
   return (
     <Screen
       tab
-      header={false}
+      title="Profile"
       refresh={{ refreshing: me.isRefetching, onRefresh: () => void me.refetch() }}
       footer={approved ? <SwitchModeButton to="ride" /> : undefined}
     >
       <Stack space={24}>
-        <View style={{ alignItems: 'center', gap: 12, paddingTop: 8 }}>
-          <Avatar name={user?.fullName} />
-          <View style={{ alignItems: 'center', gap: 4 }}>
+        <View
+          style={{
+            alignItems: 'center',
+            gap: 4,
+            padding: 30,
+            borderRadius: 16,
+            borderWidth,
+            borderColor: colors.hairline,
+            backgroundColor: colors.white,
+          }}
+        >
+          <Avatar size={110} name={user?.fullName} uri={portrait} />
+          <View style={{ alignItems: 'center', gap: 2 }}>
             <Text variant="display" align="center">
               {user?.fullName || 'Add your name'}
             </Text>
-            <Text variant="body" tone="muted">
-              {user?.phone ?? ''}
-            </Text>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
             {user && user.ratingCount > 0 ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Icon name="star" color={colors.primary} size={16} />
@@ -369,54 +323,49 @@ export default function ProfileScreen() {
           <GroupRow icon="phone" label="Support" onPress={() => router.push('/support')} />
         </Group>
 
-        <Stack space={8}>
-          <Button
+        <Group>
+          <GroupRow
+            icon="logOut"
             label="Log out"
-            variant="secondary"
-            onPress={() => signOut.mutate()}
-            disabled={signOut.isPending}
+            tone="danger"
+            onPress={() => {
+              if (!signOut.isPending) signOut.mutate()
+            }}
+          />
+          <GroupRow
+            icon="delete"
+            label="Delete account"
+            tone="danger"
+            onPress={() => setConfirmDelete((open) => !open)}
           />
           {confirmDelete ? (
-            <View
-              style={{
-                gap: 12,
-                padding: 16,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: colors.danger,
-              }}
-            >
-              <Text variant="body" style={{ fontWeight: '500' }}>
-                Delete your account?
-              </Text>
-              <Text variant="caption" tone="muted">
-                This removes your account and can't be undone.
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button
-                  label="Keep account"
-                  variant="quiet"
-                  flex
-                  onPress={() => setConfirmDelete(false)}
-                />
-                <Button
-                  label="Delete"
-                  tone="danger"
-                  flex
-                  onPress={() => remove.mutate()}
-                  disabled={remove.isPending}
-                />
+            <GroupItem>
+              <View style={{ gap: 12 }}>
+                <Text variant="body" style={{ fontWeight: '500' }}>
+                  Delete your account?
+                </Text>
+                <Text variant="caption" tone="muted">
+                  This removes your account and can't be undone.
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Button
+                    label="Keep account"
+                    variant="quiet"
+                    flex
+                    onPress={() => setConfirmDelete(false)}
+                  />
+                  <Button
+                    label="Delete"
+                    tone="danger"
+                    flex
+                    onPress={() => remove.mutate()}
+                    disabled={remove.isPending}
+                  />
+                </View>
               </View>
-            </View>
-          ) : (
-            <Button
-              label="Delete account"
-              variant="quiet"
-              tone="danger"
-              onPress={() => setConfirmDelete(true)}
-            />
-          )}
-        </Stack>
+            </GroupItem>
+          ) : null}
+        </Group>
 
         {error ? (
           <Text variant="caption" tone="danger" align="center">
@@ -424,6 +373,7 @@ export default function ProfileScreen() {
           </Text>
         ) : null}
       </Stack>
+      <View style={{ height: 40 }} />
     </Screen>
   )
 }

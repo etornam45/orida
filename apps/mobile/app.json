@@ -42,15 +42,11 @@
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.READ_CONTACTS"
-      ],
-      "config": {
-        "googleMaps": {
-          "apiKey": ""
-        }
-      }
+      ]
     },
     "plugins": [
       "expo-router",
+      "@rnmapbox/maps",
       [
         "expo-notifications",
         {

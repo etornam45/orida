@@ -2,6 +2,7 @@ import { feeForDistance, formatGhs } from '@orida/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { useState } from 'react'
+import { Pressable } from 'react-native'
 import {
   ApiCallError,
   acceptFixed,
@@ -23,10 +24,12 @@ import type { AvailableOrder } from '@/lib/types'
 import { useMe } from '@/lib/use-data'
 import {
   ActiveJobCard,
+  Avatar,
   Button,
   EmptyState,
   ModeSwitch,
   Price,
+  portraitUri,
   RequestCard,
   Screen,
   Stack,
@@ -168,6 +171,15 @@ export default function RideHome() {
     <Screen
       title={firstName(me.data?.fullName)}
       tab
+      action={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Profile"
+          onPress={() => router.push('/(send)/profile')}
+        >
+          <Avatar name={me.data?.fullName} uri={portraitUri(me.data?.fullName)} size={40} />
+        </Pressable>
+      }
       refresh={{
         refreshing: requests.isRefetching,
         onRefresh: () => {
@@ -213,7 +225,7 @@ export default function RideHome() {
         ) : null}
         {sorted.length === 0 ? (
           <EmptyState
-            icon="bike"
+            art={online ? 'searching' : 'empty'}
             label={online ? 'No requests nearby yet.' : 'Go online to see delivery requests.'}
           />
         ) : (

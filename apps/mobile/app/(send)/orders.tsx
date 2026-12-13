@@ -6,7 +6,7 @@ import { formatDistance, timeAgo } from '@/lib/format'
 import { isActiveOrder, orderStatus } from '@/lib/order-status'
 import { queryKeys } from '@/lib/query'
 import type { OrderSummary } from '@/lib/types'
-import { Button, EmptyState, OrderCard, Screen, Stack, Text } from '@/ui'
+import { Button, EmptyState, OrderCard, OrderListSkeleton, Screen, Stack, Text } from '@/ui'
 
 export default function OrdersScreen() {
   const orders = useQuery({
@@ -25,12 +25,10 @@ export default function OrdersScreen() {
       refresh={{ refreshing: orders.isRefetching, onRefresh: () => void orders.refetch() }}
     >
       {orders.isLoading ? (
-        <Text variant="body" tone="muted" align="center">
-          Loading orders
-        </Text>
+        <OrderListSkeleton />
       ) : orders.isError ? (
         <EmptyState
-          icon="package"
+          art="error"
           label="Couldn't load your orders"
           action={
             <Button label="Try again" variant="secondary" onPress={() => void orders.refetch()} />
@@ -38,7 +36,7 @@ export default function OrdersScreen() {
         />
       ) : all.length === 0 ? (
         <EmptyState
-          icon="package"
+          art="empty"
           label="No orders yet. Your deliveries will show up here."
           action={<Button label="Send a package" onPress={() => router.navigate('/(send)')} />}
         />

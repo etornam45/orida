@@ -61,7 +61,7 @@ export default function Index() {
   }, [ready, home, current, riding])
 
   if (!hydrated || !modeHydrated) return null
-  if (!session) return <Redirect href="/(auth)/phone" />
+  if (!session) return <Redirect href="/onboarding" />
   if (me.isLoading) return null
   if (needsName) return <Redirect href="/(auth)/register" />
   return null

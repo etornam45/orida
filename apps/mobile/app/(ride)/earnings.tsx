@@ -2,7 +2,16 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchEarnings } from '@/lib/api'
 import { formatGhsInput } from '@/lib/format'
 import { queryKeys } from '@/lib/query'
-import { Button, EmptyState, ListRow, Price, Screen, Stack, Text } from '@/ui'
+import {
+  Button,
+  EmptyState,
+  ListRow,
+  Price,
+  PriceSkeleton,
+  RowListSkeleton,
+  Screen,
+  Stack,
+} from '@/ui'
 
 export default function EarningsScreen() {
   const earnings = useQuery({ queryKey: queryKeys.earnings, queryFn: fetchEarnings })
@@ -16,7 +25,7 @@ export default function EarningsScreen() {
     >
       {earnings.isError && !earnings.data ? (
         <EmptyState
-          icon="package"
+          art="error"
           label="Couldn't load your earnings"
           action={
             <Button label="Try again" variant="secondary" onPress={() => void earnings.refetch()} />
@@ -31,9 +40,10 @@ export default function EarningsScreen() {
           <ListRow icon="wallet" label="Fees" value={formatGhsInput(earnings.data.platformFees)} />
         </Stack>
       ) : (
-        <Text variant="body" tone="muted" align="center">
-          Loading earnings
-        </Text>
+        <Stack space={24}>
+          <PriceSkeleton />
+          <RowListSkeleton count={4} />
+        </Stack>
       )}
     </Screen>
   )

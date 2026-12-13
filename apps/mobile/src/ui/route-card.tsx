@@ -1,8 +1,8 @@
-import { Pressable, View } from 'react-native'
+import { Pressable, TextInput, View } from 'react-native'
 import { type DuotoneName, IconDuotone } from './icon'
 import { type Coordinates, NavigateButton } from './navigate-button'
 import { Text } from './text'
-import { borderWidth, colors, iconSize } from './theme'
+import { borderWidth, colors, iconSize, type } from './theme'
 
 const BADGE = 40
 const CONNECTOR_WIDTH = 2
@@ -71,6 +71,119 @@ export function RouteCard({
         mapLabel="Open drop-off in maps"
       />
     </View>
+  )
+}
+
+/**
+ * From / To as one search control. The To row is a text field when `onChangeTo` is set,
+ * and a button otherwise.
+ */
+export function RouteSearch({
+  from,
+  onPressFrom,
+  to,
+  toPlaceholder,
+  onChangeTo,
+  onPressTo,
+  autoFocus,
+}: {
+  from: string
+  onPressFrom?: () => void
+  to?: string | null
+  toPlaceholder: string
+  onChangeTo?: (value: string) => void
+  onPressTo?: () => void
+  autoFocus?: boolean
+}) {
+  return (
+    <View
+      style={{
+        backgroundColor: colors.primarySoft,
+        borderRadius: 12,
+        paddingVertical: 4,
+        paddingHorizontal: 4,
+      }}
+    >
+      <FromRow from={from} onPress={onPressFrom} />
+      <View
+        style={{
+          height: 1,
+          marginLeft: 12 + iconSize + 12,
+          backgroundColor: colors.hairline,
+        }}
+      />
+      {onChangeTo ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            paddingVertical: 8,
+            paddingHorizontal: 12,
+          }}
+        >
+          <IconDuotone name="search" color={colors.primary} size={iconSize} />
+          <TextInput
+            value={to ?? ''}
+            onChangeText={onChangeTo}
+            placeholder={toPlaceholder}
+            placeholderTextColor={colors.muted}
+            autoFocus={autoFocus}
+            autoCorrect={false}
+            returnKeyType="search"
+            style={{
+              flex: 1,
+              color: colors.ink,
+              fontSize: type.body.fontSize,
+              paddingVertical: 0,
+            }}
+          />
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={to || toPlaceholder}
+          onPress={onPressTo}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            paddingVertical: 8,
+            paddingHorizontal: 12,
+          }}
+        >
+          <IconDuotone name="search" color={colors.primary} size={iconSize} />
+          <Text variant="body" tone={to ? 'ink' : 'muted'} numberOfLines={1} style={{ flex: 1 }}>
+            {to || toPlaceholder}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  )
+}
+
+function FromRow({ from, onPress }: { from: string; onPress?: () => void }) {
+  const row = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+      }}
+    >
+      <IconDuotone name="package" color={colors.primary} size={iconSize} />
+      <Text variant="body" numberOfLines={1} style={{ flex: 1 }}>
+        {from}
+      </Text>
+    </View>
+  )
+  if (!onPress) return row
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Change From" onPress={onPress}>
+      {row}
+    </Pressable>
   )
 }
 

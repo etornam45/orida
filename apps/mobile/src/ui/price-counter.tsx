@@ -13,6 +13,7 @@ export function PriceCounter({
   suggested,
   resetLabel = 'Reset to suggested',
   onChange,
+  onSoft = false,
 }: {
   value: number
   min: number
@@ -20,6 +21,8 @@ export function PriceCounter({
   suggested: number
   resetLabel?: string
   onChange: (value: number) => void
+  // The counter sits on a primarySoft card, so the buttons need a lighter face.
+  onSoft?: boolean
 }) {
   const clamp = (next: number) => Math.min(max, Math.max(min, next))
   return (
@@ -29,6 +32,7 @@ export function PriceCounter({
           label="−"
           accessibilityLabel="Lower price"
           disabled={value <= min}
+          background={onSoft ? colors.white : undefined}
           onPress={() => onChange(clamp(value - PRICE_STEP_PESEWAS))}
         />
         <Text variant="display" align="center" style={{ minWidth: 176 }}>
@@ -38,6 +42,7 @@ export function PriceCounter({
           label="+"
           accessibilityLabel="Raise price"
           disabled={value >= max}
+          background={onSoft ? colors.white : undefined}
           onPress={() => onChange(clamp(value + PRICE_STEP_PESEWAS))}
         />
       </View>
@@ -58,12 +63,14 @@ export function CounterButton({
   disabled,
   onPress,
   size = 56,
+  background,
 }: {
   label: string
   accessibilityLabel: string
   disabled: boolean
   onPress: () => void
   size?: number
+  background?: string
 }) {
   return (
     <Pressable
@@ -78,7 +85,7 @@ export function CounterButton({
         borderRadius: size / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: disabled ? colors.hairline : colors.primarySoft,
+        backgroundColor: disabled ? colors.hairline : (background ?? colors.primarySoft),
       }}
     >
       <Text

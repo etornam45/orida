@@ -27,7 +27,7 @@ export const inset = space[24]
 export const controlHeight = space[48]
 export const rowHeight = 56
 export const radius = 8
-export const borderWidth = 1
+export const borderWidth = 2
 export const iconSize = 24
 export const emptyIconSize = 48
 

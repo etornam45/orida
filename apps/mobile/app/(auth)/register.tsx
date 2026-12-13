@@ -5,7 +5,8 @@ import { errorText, updateMe } from '@/lib/api'
 import { queryKeys } from '@/lib/query'
 import { useSession } from '@/lib/session'
 import { useMe } from '@/lib/use-data'
-import { Button, Hero, ListRow, Screen, Stack, TextField } from '@/ui'
+import { profile } from '@/ui/illustrations'
+import { Button, FormArt, Option, Screen, Stack, Text, TextField } from '@/ui'
 
 export default function RegisterScreen() {
   const session = useSession((state) => state.session)
@@ -41,29 +42,28 @@ export default function RegisterScreen() {
         />
       }
     >
-      <Stack space={24}>
-        <Hero
-          icon="user"
-          title="What's your name?"
-          subtitle="Riders see this when they pick you up"
-        />
+      <Stack space={32}>
+        <FormArt xml={profile} />
+        <Text variant="display">Your name</Text>
         <TextField
+          label="Full name"
           value={name}
           onChangeText={setName}
-          placeholder="Full name"
+          placeholder="Ama Mensah"
           autoComplete="name"
+          textContentType="name"
           error={error}
         />
-        <Stack space={16}>
-          <ListRow
-            icon="user"
+        <Stack space={8}>
+          <Option
             label="English"
+            detail="Messages in English"
             selected={language === 'en'}
             onPress={() => setLanguage('en')}
           />
-          <ListRow
-            icon="user"
+          <Option
             label="Twi"
+            detail="Messages in Twi"
             selected={language === 'tw'}
             onPress={() => setLanguage('tw')}
           />

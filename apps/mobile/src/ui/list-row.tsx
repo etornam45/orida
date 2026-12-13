@@ -7,6 +7,7 @@ import { borderWidth, colors, rowHeight, space } from './theme'
 export function ListRow({
   icon,
   label,
+  detail,
   value,
   onPress,
   tone = 'ink',
@@ -14,6 +15,7 @@ export function ListRow({
 }: {
   icon?: IconName
   label: string
+  detail?: string
   value?: string
   onPress?: () => void
   tone?: 'ink' | 'muted' | 'danger'
@@ -35,9 +37,16 @@ export function ListRow({
       }}
     >
       {icon ? <Icon name={icon} color={glyph} /> : null}
-      <Text variant="body" tone={labelTone} style={{ flex: 1 }} numberOfLines={1}>
-        {label}
-      </Text>
+      <View style={{ flex: 1, gap: 2, paddingVertical: detail ? space[8] : 0 }}>
+        <Text variant="body" tone={labelTone} numberOfLines={1}>
+          {label}
+        </Text>
+        {detail ? (
+          <Text variant="caption" tone={selected ? 'paper' : 'muted'}>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
       {value ? (
         <Text variant="body" tone={selected ? 'paper' : 'muted'} numberOfLines={1}>
           {value}

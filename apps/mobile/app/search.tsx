@@ -1,20 +1,22 @@
 import { KUMASI_CENTER, PLACES_SEARCH_MIN_CHARS } from '@orida/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Pressable } from 'react-native'
 import {
   createSavedPlace,
   errorText,
   listSavedPlaces,
   reversePlace,
+  searchMapboxPlaces,
   searchPlaces,
   touchSavedPlace,
 } from '@/lib/api'
+import { mergePlaceResults } from '@/lib/place-search'
 import { queryKeys } from '@/lib/query'
 import { type RecentPlace, type TripTarget, useRecents, useTrip } from '@/lib/trip'
-import type { SavedPlace } from '@/lib/types'
-import { Icon, ListRow, RouteCard, Screen, Stack, Text, TextField } from '@/ui'
+import type { PlaceSummary, SavedPlace } from '@/lib/types'
+import { Icon, ListRow, RouteSearch, Screen, Stack, Text, TextField } from '@/ui'
 
 export default function SearchModal() {
   const params = useLocalSearchParams<{ target?: string }>()
@@ -22,26 +24,42 @@ export default function SearchModal() {
   const client = useQueryClient()
   const center = useTrip((state) => state.center) ?? KUMASI_CENTER
   const pickup = useTrip((state) => state.pickup)
-  const dropoff = useTrip((state) => state.dropoff)
   const setPickup = useTrip((state) => state.setPickup)
   const setDropoff = useTrip((state) => state.setDropoff)
   const recents = useRecents((state) => state.places)
   const remember = useRecents((state) => state.remember)
   const saved = useQuery({ queryKey: queryKeys.places, queryFn: listSavedPlaces })
   const [query, setQuery] = useState('')
-  const [debounced, setDebounced] = useState('')
+  const [catalogQuery, setCatalogQuery] = useState('')
+  const [mapboxQuery, setMapboxQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebounced(query.trim()), 300)
+    const timer = setTimeout(() => setCatalogQuery(query.trim()), 300)
     return () => clearTimeout(timer)
   }, [query])
 
-  const results = useQuery({
-    queryKey: ['place-search', debounced, center.lat, center.lng],
-    enabled: debounced.length >= PLACES_SEARCH_MIN_CHARS,
-    queryFn: () => searchPlaces(debounced, center.lat, center.lng),
+  useEffect(() => {
+    const timer = setTimeout(() => setMapboxQuery(query.trim()), 400)
+    return () => clearTimeout(timer)
+  }, [query])
+
+  const catalog = useQuery({
+    queryKey: ['place-search', catalogQuery, center.lat, center.lng],
+    enabled: catalogQuery.length >= PLACES_SEARCH_MIN_CHARS,
+    queryFn: () => searchPlaces(catalogQuery, center.lat, center.lng),
   })
+
+  const mapbox = useQuery({
+    queryKey: ['place-geocode', mapboxQuery, center.lat, center.lng],
+    enabled: mapboxQuery.length >= PLACES_SEARCH_MIN_CHARS,
+    queryFn: () => searchMapboxPlaces(mapboxQuery, center.lat, center.lng),
+  })
+
+  const results = useMemo(
+    () => mergePlaceResults(catalog.data ?? [], mapbox.data ?? []),
+    [catalog.data, mapbox.data],
+  )
 
   const places = saved.data ?? []
   const home = places.find((place) => place.label.toLowerCase() === 'home')
@@ -50,14 +68,21 @@ export default function SearchModal() {
     const label = place.label.toLowerCase()
     return label !== 'home' && label !== 'work'
   })
-  const searching = debounced.length >= PLACES_SEARCH_MIN_CHARS
+  const searching = catalogQuery.length >= PLACES_SEARCH_MIN_CHARS
 
-  function commit(point: { lat: number; lng: number; text: string; landmark: boolean }) {
+  function commit(point: {
+    lat: number
+    lng: number
+    text: string
+    landmark: boolean
+    source?: 'mapbox'
+  }) {
     const value = {
       lat: point.lat,
       lng: point.lng,
       text: point.text,
       accuracy: point.landmark ? ('landmark' as const) : ('exact' as const),
+      ...(point.source === 'mapbox' ? { source: 'mapbox' as const } : {}),
     }
     if (target === 'pickup') setPickup(value)
     else setDropoff(value)
@@ -74,8 +99,30 @@ export default function SearchModal() {
     })
   }
 
-  function pickPlace(place: RecentPlace) {
+  function pickRecent(place: RecentPlace) {
     remember(place)
+    commit({ lat: place.lat, lng: place.lng, text: place.name, landmark: true })
+  }
+
+  function pickSearchResult(place: PlaceSummary) {
+    if (place.source === 'mapbox') {
+      commit({
+        lat: place.lat,
+        lng: place.lng,
+        text: place.name,
+        landmark: true,
+        source: 'mapbox',
+      })
+      return
+    }
+    remember({
+      id: place.id,
+      name: place.name,
+      area: place.area,
+      lat: place.lat,
+      lng: place.lng,
+      accuracy: 'landmark',
+    })
     commit({ lat: place.lat, lng: place.lng, text: place.name, landmark: true })
   }
 
@@ -113,35 +160,42 @@ export default function SearchModal() {
     >
       <Stack space={24}>
         {target === 'dropoff' && pickup ? (
-          <RouteCard from={pickup.text} to={dropoff?.text} />
-        ) : null}
-        <TextField
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search places"
-          autoFocus
-          autoCorrect={false}
-          returnKeyType="search"
-        />
+          <RouteSearch
+            from={pickup.text}
+            to={query}
+            toPlaceholder="Where to?"
+            onChangeTo={setQuery}
+            autoFocus
+          />
+        ) : (
+          <TextField
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search places"
+            autoFocus
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+        )}
         {searching ? (
           <Stack space={8}>
-            {(results.data ?? []).map((place) => (
+            {results.map((place) => (
               <ListRow
                 key={place.id}
                 icon="pin"
                 label={place.name}
                 value={place.area ?? undefined}
-                onPress={() => pickPlace(place)}
+                onPress={() => pickSearchResult(place)}
               />
             ))}
-            {results.isSuccess && results.data.length === 0 ? (
+            {catalog.isSuccess && mapbox.isFetched && results.length === 0 ? (
               <Text variant="body" tone="muted">
                 No places found
               </Text>
             ) : null}
-            {results.isError ? (
+            {catalog.isError ? (
               <Text variant="caption" tone="danger">
-                {errorText(results.error)}
+                {errorText(catalog.error)}
               </Text>
             ) : null}
           </Stack>
@@ -184,7 +238,7 @@ export default function SearchModal() {
                     icon="clock"
                     label={place.name}
                     value={place.area ?? undefined}
-                    onPress={() => pickPlace(place)}
+                    onPress={() => pickRecent(place)}
                   />
                 ))}
               </Stack>

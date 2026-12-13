@@ -21,6 +21,7 @@ import {
   PriceCard,
   RouteCard,
   Row,
+  SheetSkeleton,
   Stack,
   StatusPill,
   Text,
@@ -203,6 +204,8 @@ export default function TrackOrder() {
           <Stack space={24}>
             {order.isError && !data ? (
               <LoadError label="Couldn't load this order" onRetry={() => void order.refetch()} />
+            ) : order.isLoading && !data ? (
+              <SheetSkeleton />
             ) : null}
             {view && !live && !delivered ? (
               <StatusPill icon={view.icon} label={view.label} tone={view.tone} />

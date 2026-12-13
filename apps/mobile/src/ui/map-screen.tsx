@@ -1,8 +1,10 @@
 import { router } from 'expo-router'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
-import MapView, { Marker, type Region } from 'react-native-maps'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Mapbox, mapboxReady } from '@/lib/mapbox'
+import { useMe } from '@/lib/use-data'
+import { Avatar, portraitUri } from './avatar'
 import { type DuotoneName, Icon, IconDuotone } from './icon'
 import { Ripples } from './ripples'
 import { SHEET_RADIUS, Sheet, type SheetSnap } from './sheet'
@@ -15,30 +17,58 @@ const TIP = 6
 const BADGE = space[8] + iconSize + space[8]
 const LIFT = 8
 const MARKER_STEM = 8
-const MARKER_Z = 10
 // Dims the map while the search animation plays.
 const RIPPLE_SIZE = 260
 const SCRIM = 'rgba(20, 20, 20, 0.55)'
 // Anchor at the tip's center so the leg points at the coordinate.
 const MARKER_HEIGHT = BADGE + MARKER_STEM + TIP
 const MARKER_ANCHOR_Y = (BADGE + MARKER_STEM + TIP / 2) / MARKER_HEIGHT
+const DEFAULT_ZOOM = 15
+const STREET_STYLE = 'mapbox://styles/mapbox/streets-v12'
+
+type CameraHandle = {
+  setCamera: (config: {
+    centerCoordinate?: [number, number]
+    zoomLevel?: number
+    animationDuration?: number
+    animationMode?: 'flyTo' | 'easeTo' | 'linearTo' | 'moveTo'
+  }) => void
+  fitBounds: (
+    ne: [number, number],
+    sw: [number, number],
+    paddingConfig?: number | number[],
+    animationDuration?: number,
+  ) => void
+}
 
 export interface MapPoint {
   lat: number
   lng: number
 }
 
-function regionFor(point: MapPoint): Region {
-  return {
-    latitude: point.lat,
-    longitude: point.lng,
-    latitudeDelta: 0.012,
-    longitudeDelta: 0.012,
-  }
+function toCoord(point: MapPoint): [number, number] {
+  return [point.lng, point.lat]
 }
 
 function samePoint(a: MapPoint, b: MapPoint): boolean {
   return Math.abs(a.lat - b.lat) < 0.00001 && Math.abs(a.lng - b.lng) < 0.00001
+}
+
+function boundsFor(points: MapPoint[]): { ne: [number, number]; sw: [number, number] } {
+  let minLat = points[0]!.lat
+  let maxLat = points[0]!.lat
+  let minLng = points[0]!.lng
+  let maxLng = points[0]!.lng
+  for (const point of points) {
+    minLat = Math.min(minLat, point.lat)
+    maxLat = Math.max(maxLat, point.lat)
+    minLng = Math.min(minLng, point.lng)
+    maxLng = Math.max(maxLng, point.lng)
+  }
+  return {
+    ne: [maxLng, maxLat],
+    sw: [minLng, minLat],
+  }
 }
 
 export function MapScreen({
@@ -55,6 +85,7 @@ export function MapScreen({
   markers = [],
   sheet,
   sheetHeader,
+  sheetFooter,
   sheetKey,
   sheetSnap,
   sheetSnapToken,
@@ -78,6 +109,8 @@ export function MapScreen({
   sheet: ReactNode
   // When set, the sheet is draggable: it snaps between peek (this header only), half, and full.
   sheetHeader?: ReactNode
+  // Pinned to the bottom of the draggable sheet so it stays visible at every snap.
+  sheetFooter?: ReactNode
   // Changing this remounts the sheet so it reopens at its default snap.
   sheetKey?: string
   // Controlled snap for the draggable sheet; re-applied whenever `sheetSnapToken` changes.
@@ -93,7 +126,7 @@ export function MapScreen({
 }) {
   const insets = useSafeAreaInsets()
   const shellInset = useShellInset()
-  const map = useRef<MapView>(null)
+  const camera = useRef<CameraHandle | null>(null)
   const held = useRef(center)
   const lift = useRef(new Animated.Value(0)).current
   const raised = useRef(false)
@@ -104,12 +137,18 @@ export function MapScreen({
   const [mapReady, setMapReady] = useState(false)
   const [overlayHeight, setOverlayHeight] = useState(0)
   const fitting = Boolean(fit && fit.length >= 2)
+  const defaultCenter = useMemo(() => toCoord(center), [])
 
   useEffect(() => {
     if (samePoint(held.current, center)) return
     held.current = center
     if (fitting) return
-    map.current?.animateToRegion(regionFor(center), 250)
+    camera.current?.setCamera({
+      centerCoordinate: toCoord(center),
+      zoomLevel: DEFAULT_ZOOM,
+      animationDuration: 250,
+      animationMode: 'easeTo',
+    })
   }, [center, fitting])
 
   useEffect(() => {
@@ -144,18 +183,8 @@ export function MapScreen({
     if (!fit || fit.length < 2 || !mapReady) return
     // Debounced: the map resizes while the sheet snaps and the overlay grows.
     const timer = setTimeout(() => {
-      map.current?.fitToCoordinates(
-        fit.map((point) => ({ latitude: point.lat, longitude: point.lng })),
-        {
-          edgePadding: {
-            top: topBar + space[48],
-            bottom: fitBottom,
-            left: space[48],
-            right: space[48],
-          },
-          animated: true,
-        },
-      )
+      const { ne, sw } = boundsFor(fit)
+      camera.current?.fitBounds(ne, sw, [topBar + space[48], space[48], fitBottom, space[48]], 350)
     }, 350)
     return () => clearTimeout(timer)
   }, [fitKey, mapReady, mapHeight, fitBottom, topBar])
@@ -166,31 +195,52 @@ export function MapScreen({
         style={{ flex: 1, marginBottom: -SHEET_RADIUS }}
         onLayout={(event) => setMapHeight(event.nativeEvent.layout.height)}
       >
-        <MapView
-          ref={map}
-          style={{ flex: 1 }}
-          initialRegion={regionFor(center)}
-          showsUserLocation
-          onMapReady={() => setMapReady(true)}
-          onPanDrag={() => {
-            dragged.current = true
-            if (pin) raisePin()
-          }}
-          onRegionChange={pin ? raisePin : undefined}
-          onRegionChangeComplete={(region) => {
-            if (pin) settlePin()
-            const byUser = dragged.current
-            dragged.current = false
-            const next = { lat: region.latitude, lng: region.longitude }
-            held.current = next
-            onCenter?.(next)
-            if (byUser) onUserMove?.(next)
-          }}
-        >
-          {markers.map((marker) => (
-            <BadgeMarker key={`${marker.id}-${marker.icon}`} marker={marker} />
-          ))}
-        </MapView>
+        {mapboxReady && Mapbox ? (
+          <Mapbox.MapView
+            style={{ flex: 1 }}
+            styleURL={STREET_STYLE}
+            compassEnabled={false}
+            scaleBarEnabled={false}
+            logoEnabled={false}
+            attributionEnabled={false}
+            logoPosition={{ bottom: fitBottom + space[4], left: space[8] }}
+            attributionPosition={{ bottom: fitBottom + space[8], right: space[8] }}
+            onDidFinishLoadingMap={() => setMapReady(true)}
+            onCameraChanged={(state) => {
+              if (state.gestures.isGestureActive) {
+                dragged.current = true
+                if (pin) raisePin()
+              }
+            }}
+            onMapIdle={(state) => {
+              if (pin) settlePin()
+              const coords = state.properties.center
+              const lng = coords?.[0]
+              const lat = coords?.[1]
+              if (typeof lat !== 'number' || typeof lng !== 'number') return
+              const next = { lat, lng }
+              const byUser = dragged.current
+              dragged.current = false
+              held.current = next
+              onCenter?.(next)
+              if (byUser) onUserMove?.(next)
+            }}
+          >
+            <Mapbox.Camera
+              ref={camera as never}
+              defaultSettings={{
+                centerCoordinate: defaultCenter,
+                zoomLevel: DEFAULT_ZOOM,
+              }}
+            />
+            <Mapbox.LocationPuck puckBearingEnabled puckBearing="heading" />
+            {markers.map((marker) => (
+              <BadgeMarker key={`${marker.id}-${marker.icon}`} marker={marker} />
+            ))}
+          </Mapbox.MapView>
+        ) : (
+          <View style={{ flex: 1, backgroundColor: colors.hairline }} />
+        )}
         <Animated.View
           pointerEvents="none"
           style={{
@@ -265,15 +315,16 @@ export function MapScreen({
               >
                 <Icon name="arrowLeft" />
               </CornerButton>
-            ) : profile ? (
-              <CornerButton label="Profile" onPress={() => router.push('/(send)/profile')}>
-                <IconDuotone name="squareUser" color={colors.primary} size={iconSize} />
-              </CornerButton>
             ) : null}
           </View>
           <View pointerEvents="none" style={{ flex: 1 }}>
             {title ? (
-              <Text variant="title" align="center" numberOfLines={1}>
+              <Text
+                variant="title"
+                align="center"
+                numberOfLines={1}
+                style={{ fontSize: 24, lineHeight: 28, fontWeight: '700' }}
+              >
                 {title}
               </Text>
             ) : null}
@@ -286,13 +337,14 @@ export function MapScreen({
               justifyContent: 'center',
             }}
           >
-            {action}
+            {profile ? <ProfileButton /> : action}
           </View>
         </View>
       </View>
       <Sheet
         key={sheetKey}
         header={sheetHeader}
+        footer={sheetFooter}
         defaultSnap={sheetSnap}
         snap={sheetSnap}
         snapToken={sheetSnapToken}
@@ -300,6 +352,30 @@ export function MapScreen({
         {sheet}
       </Sheet>
     </View>
+  )
+}
+
+function ProfileButton() {
+  const me = useMe()
+  const name = me.data?.fullName
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Profile"
+      onPress={() => router.push('/(send)/profile')}
+      style={{
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        borderWidth,
+        borderColor: colors.primary,
+        backgroundColor: colors.white,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Avatar name={name} uri={portraitUri(name)} size={36} />
+    </Pressable>
   )
 }
 
@@ -323,6 +399,7 @@ function CornerButton({
         borderRadius: controlHeight / 2,
         alignItems: 'center',
         justifyContent: 'center',
+        overflow: 'hidden',
         backgroundColor: colors.white,
         borderWidth,
         borderColor: colors.hairline,
@@ -334,22 +411,15 @@ function CornerButton({
 }
 
 function BadgeMarker({ marker }: { marker: { id: string; point: MapPoint; icon: DuotoneName } }) {
-  // Custom marker views are snapshotted by the native map. Track changes only
-  // until the badge has rendered, then freeze it so the map stays cheap.
-  const [tracks, setTracks] = useState(true)
-  useEffect(() => {
-    const timer = setTimeout(() => setTracks(false), 600)
-    return () => clearTimeout(timer)
-  }, [])
-
+  if (!Mapbox) return null
   return (
-    <Marker
-      coordinate={{ latitude: marker.point.lat, longitude: marker.point.lng }}
+    <Mapbox.MarkerView
+      id={marker.id}
+      coordinate={toCoord(marker.point)}
       anchor={{ x: 0.5, y: MARKER_ANCHOR_Y }}
-      tracksViewChanges={tracks}
-      zIndex={MARKER_Z}
+      allowOverlap
     >
-      <View collapsable={false} style={{ alignItems: 'center' }}>
+      <View collapsable={false} style={{ alignItems: 'center', height: MARKER_HEIGHT }}>
         <PackageBadge icon={marker.icon} />
         <View style={{ width: 2, height: MARKER_STEM, backgroundColor: colors.primary }} />
         <View
@@ -361,7 +431,7 @@ function BadgeMarker({ marker }: { marker: { id: string; point: MapPoint; icon: 
           }}
         />
       </View>
-    </Marker>
+    </Mapbox.MarkerView>
   )
 }
 

@@ -21,6 +21,7 @@ import {
   Price,
   PriceCounter,
   RouteCard,
+  SheetSkeleton,
   Stack,
   StatusLabel,
   Text,
@@ -212,6 +213,8 @@ export default function SearchingOrder() {
       sheet={
         order.isError && !order.data ? (
           <LoadError label="Couldn't load this order" onRetry={() => void order.refetch()} />
+        ) : order.isLoading && !order.data ? (
+          <SheetSkeleton />
         ) : ended ? (
           <Stack space={16}>
             <EndedState

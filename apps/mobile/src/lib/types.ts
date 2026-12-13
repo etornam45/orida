@@ -125,6 +125,7 @@ export interface PlaceSummary {
   area: string | null
   lat: number
   lng: number
+  source?: 'catalog' | 'mapbox'
 }
 
 export interface WalletSnapshot {

@@ -108,8 +108,42 @@ function unwrapEmpty(result: TreatyResult<unknown>): void {
   if (result.error) unwrap(result)
 }
 
+function retryAfterSeconds(details: unknown): number | null {
+  if (!details || typeof details !== 'object' || !('retryAfterSeconds' in details)) return null
+  const value = (details as { retryAfterSeconds: unknown }).retryAfterSeconds
+  return typeof value === 'number' && value > 0 ? value : null
+}
+
+export function rateLimitSeconds(error: unknown): number | null {
+  if (!(error instanceof ApiCallError) || error.code !== 'OTP_RATE_LIMITED') return null
+  return retryAfterSeconds(error.details)
+}
+
+/** `m:ss` for a live countdown. */
+export function formatRetry(seconds: number): string {
+  const remaining = Math.max(0, Math.ceil(seconds))
+  const minutes = Math.floor(remaining / 60)
+  const secs = remaining % 60
+  return `${minutes}:${secs.toString().padStart(2, '0')}`
+}
+
+function otpWait(seconds: number): string {
+  const remaining = Math.max(1, Math.ceil(seconds))
+  if (remaining < 60) {
+    return `You can request another code in ${remaining} ${remaining === 1 ? 'second' : 'seconds'}.`
+  }
+  const minutes = Math.ceil(remaining / 60)
+  return `You can request another code in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`
+}
+
 export function errorText(error: unknown): string {
-  if (error instanceof ApiCallError) return getErrorMessage(error.code, error.message)
+  if (error instanceof ApiCallError) {
+    if (error.code === 'OTP_RATE_LIMITED') {
+      const seconds = retryAfterSeconds(error.details)
+      if (seconds != null) return otpWait(seconds)
+    }
+    return getErrorMessage(error.code, error.message)
+  }
   if (error instanceof Error) return error.message
   return 'Request failed'
 }
@@ -183,8 +217,8 @@ export async function getOrder(id: string): Promise<OrderDetail> {
 }
 
 export async function createOrder(body: {
-  pickup: { lat: number; lng: number; text: string }
-  dropoff: { lat: number; lng: number; text: string }
+  pickup: { lat: number; lng: number; text: string; source?: 'mapbox' }
+  dropoff: { lat: number; lng: number; text: string; source?: 'mapbox' }
   packageSize: PackageSize
   receiverPhone: string
   packageNote?: string | null
@@ -353,6 +387,7 @@ export async function createSavedPlace(body: {
   lng: number
   addressText: string
   landmark?: string | null
+  source?: 'mapbox'
 }): Promise<SavedPlace> {
   return unwrap(await api.client.v1.me['saved-places'].post(body)) as SavedPlace
 }
@@ -375,6 +410,15 @@ export async function touchSavedPlace(id: string): Promise<void> {
 export async function searchPlaces(q: string, lat?: number, lng?: number): Promise<PlaceSummary[]> {
   const query = lat === undefined || lng === undefined ? { q } : { q, lat, lng }
   return unwrap(await api.client.v1.places.search.get({ query })) as PlaceSummary[]
+}
+
+export async function searchMapboxPlaces(
+  q: string,
+  lat?: number,
+  lng?: number,
+): Promise<PlaceSummary[]> {
+  const query = lat === undefined || lng === undefined ? { q } : { q, lat, lng }
+  return unwrap(await api.client.v1.places.geocode.get({ query })) as PlaceSummary[]
 }
 
 export async function reversePlace(lat: number, lng: number): Promise<string | null> {

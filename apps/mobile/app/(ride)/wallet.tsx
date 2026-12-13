@@ -12,7 +12,19 @@ import { SwitchModeButton } from '@/lib/home-mode-switch'
 import { queryKeys } from '@/lib/query'
 import { readMomo, saveMomo } from '@/lib/session'
 import { useMe } from '@/lib/use-data'
-import { Button, ListRow, Price, Screen, Stack, Text, TextField } from '@/ui'
+import { pay } from '@/ui/illustrations'
+import {
+  Button,
+  FormArt,
+  ListRow,
+  Price,
+  PriceSkeleton,
+  RowListSkeleton,
+  Screen,
+  Stack,
+  Text,
+  TextField,
+} from '@/ui'
 
 const labels: Record<MomoNetwork, string> = { mtn: 'MTN', telecel: 'Telecel', at: 'AT' }
 
@@ -130,19 +142,26 @@ export default function WalletScreen() {
             </Text>
             <Button label="Try again" variant="secondary" onPress={() => void wallet.refetch()} />
           </Stack>
-        ) : null}
+        ) : (
+          <PriceSkeleton />
+        )}
+        <FormArt xml={pay} />
         {notice ? (
           <Text variant="caption" tone="muted">
             {notice}
           </Text>
         ) : null}
         <TextField
+          label="Amount"
           value={amount}
           onChangeText={setAmount}
           keyboardType="decimal-pad"
-          placeholder="Amount"
+          placeholder="20.00"
           error={error}
         />
+        <Text variant="caption" tone="muted" style={{ fontWeight: '500' }}>
+          Network
+        </Text>
         {MOMO_NETWORKS.map((option) => (
           <ListRow
             key={option}
@@ -152,10 +171,11 @@ export default function WalletScreen() {
           />
         ))}
         <TextField
+          label="MoMo number"
           value={number}
           onChangeText={setNumber}
           keyboardType="phone-pad"
-          placeholder="MoMo number"
+          placeholder="024 000 0000"
         />
         {ledger.isError && !ledger.data ? (
           <Stack space={8}>
@@ -164,15 +184,18 @@ export default function WalletScreen() {
             </Text>
             <Button label="Try again" variant="secondary" onPress={() => void ledger.refetch()} />
           </Stack>
-        ) : null}
-        {(ledger.data ?? []).map((entry) => (
-          <ListRow
-            key={entry.id}
-            icon="receipt"
-            label={entry.type.replaceAll('_', ' ')}
-            value={formatGhsInput(entry.amount)}
-          />
-        ))}
+        ) : ledger.isLoading && !ledger.data ? (
+          <RowListSkeleton />
+        ) : (
+          (ledger.data ?? []).map((entry) => (
+            <ListRow
+              key={entry.id}
+              icon="receipt"
+              label={entry.type.replaceAll('_', ' ')}
+              value={formatGhsInput(entry.amount)}
+            />
+          ))
+        )}
       </Stack>
     </Screen>
   )

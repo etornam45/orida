@@ -7,6 +7,8 @@ export interface TripPoint {
   lng: number
   text: string
   accuracy: 'exact' | 'landmark'
+  // Temporary Mapbox suggestion; permanent geocode runs only when the order is created.
+  source?: 'mapbox'
 }
 
 export type TripTarget = 'pickup' | 'dropoff'

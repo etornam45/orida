@@ -5,14 +5,17 @@ import { useState } from 'react'
 import { addDocument, errorText, listDocuments, uploadImage } from '@/lib/api'
 import { getPhoto } from '@/lib/photo'
 import { queryKeys } from '@/lib/query'
-import { Button, ListRow, Screen, Stack, Text } from '@/ui'
+import { documents as documentsArt } from '@/ui/illustrations'
+import { Button, FormArt, ListRow, Screen, Stack, Steps, Text } from '@/ui'
 
-const labels: Record<DocType, string> = {
-  ghana_card: 'Ghana card',
-  drivers_license: 'Licence',
-  bike_registration: 'Registration',
-  insurance: 'Insurance',
-  selfie: 'Selfie',
+const STEPS = ['Name', 'Bike', 'Documents'] as const
+
+const labels: Record<DocType, { title: string; detail: string }> = {
+  ghana_card: { title: 'Ghana card', detail: 'Name readable' },
+  drivers_license: { title: 'Licence', detail: 'Still valid' },
+  bike_registration: { title: 'Registration', detail: 'For this bike' },
+  insurance: { title: 'Insurance', detail: 'Still in date' },
+  selfie: { title: 'Selfie', detail: 'Your face' },
 }
 
 export default function RiderDocuments() {
@@ -35,24 +38,29 @@ export default function RiderDocuments() {
 
   return (
     <Screen
-      title="Documents"
+      title="Become a rider"
       back
       footer={
         <Button
-          label="Done"
+          label="Submit"
           onPress={() => router.replace('/become-rider/pending')}
           disabled={!ready}
         />
       }
     >
-      <Stack space={8}>
+      <Stack space={32}>
+        <FormArt xml={documentsArt} height={168} />
+        <Steps steps={STEPS} current={2} />
+        <Text variant="title">Photos for review</Text>
+        <Stack space={8}>
         {DOC_TYPES.map((type) => {
           const saved = documents.data?.some((document) => document.type === type)
           return (
             <ListRow
               key={type}
               icon={type === 'selfie' ? 'camera' : 'idCard'}
-              label={labels[type]}
+              label={labels[type].title}
+              detail={labels[type].detail}
               value={saved ? 'Added' : 'Add'}
               onPress={() => upload.mutate(type)}
             />
@@ -63,6 +71,7 @@ export default function RiderDocuments() {
             {error}
           </Text>
         ) : null}
+        </Stack>
       </Stack>
     </Screen>
   )

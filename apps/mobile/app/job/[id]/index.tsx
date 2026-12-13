@@ -19,6 +19,7 @@ import {
   LoadError,
   MapScreen,
   RouteStops,
+  SheetSkeleton,
   Stack,
   Text,
 } from '@/ui'
@@ -98,6 +99,8 @@ export default function NavigateJob() {
           <Stack space={16}>
             {order.isError && !data ? (
               <LoadError label="Couldn't load this job" onRetry={() => void order.refetch()} />
+            ) : order.isLoading && !data ? (
+              <SheetSkeleton />
             ) : null}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button

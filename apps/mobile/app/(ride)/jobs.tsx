@@ -6,7 +6,7 @@ import { formatDistance, timeAgo } from '@/lib/format'
 import { orderStatus } from '@/lib/order-status'
 import { queryKeys } from '@/lib/query'
 import type { OrderSummary } from '@/lib/types'
-import { Button, EmptyState, OrderCard, Screen, Stack, Text } from '@/ui'
+import { Button, EmptyState, OrderCard, OrderListSkeleton, Screen, Stack, Text } from '@/ui'
 
 // A job is active while the rider still has something to do for it.
 function isActiveJob(status: OrderStatus): boolean {
@@ -30,12 +30,10 @@ export default function JobsScreen() {
       refresh={{ refreshing: jobs.isRefetching, onRefresh: () => void jobs.refetch() }}
     >
       {jobs.isLoading ? (
-        <Text variant="body" tone="muted" align="center">
-          Loading jobs
-        </Text>
+        <OrderListSkeleton />
       ) : jobs.isError ? (
         <EmptyState
-          icon="bike"
+          art="error"
           label="Couldn't load your jobs"
           action={
             <Button label="Try again" variant="secondary" onPress={() => void jobs.refetch()} />
@@ -43,7 +41,7 @@ export default function JobsScreen() {
         />
       ) : all.length === 0 ? (
         <EmptyState
-          icon="bike"
+          art="empty"
           label="No jobs yet. Accept a request and it will show up here."
           action={<Button label="See requests" onPress={() => router.navigate('/(ride)')} />}
         />

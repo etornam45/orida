@@ -57,19 +57,19 @@ export function GroupRow({
         alignItems: 'center',
         gap: 16,
         paddingHorizontal: 16,
-        backgroundColor: pressed ? colors.primarySoft : colors.white,
+        backgroundColor: pressed ? (tone === 'danger' ? colors.dangerSoft : colors.primarySoft) : (tone === 'danger' ? `${colors.danger}14` : colors.white),
       }}
     >
       <Icon name={icon} color={tone === 'danger' ? colors.danger : colors.inactive} />
-      <Text variant="body" tone={tone} style={{ flex: 1 }} numberOfLines={1}>
+      <Text variant="body" tone={tone} style={{ flex: 1, minWidth: 0 }} numberOfLines={1}>
         {label}
       </Text>
       {value ? (
-        <Text variant="body" tone="muted" numberOfLines={1}>
+        <Text variant="body" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
           {value}
         </Text>
       ) : null}
-      {trailing}
+      {trailing ? <View style={{ flexShrink: 0, alignSelf: 'center' }}>{trailing}</View> : null}
     </View>
   )
   if (!onPress) return content(false)

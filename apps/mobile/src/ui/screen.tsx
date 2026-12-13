@@ -101,7 +101,7 @@ export function Screen({
           <Text
             variant="title"
             align={back ? 'center' : 'left'}
-            style={{ flex: 1 }}
+            style={{ flex: 1, fontSize: 24, lineHeight: 28, fontWeight: '700' }}
             numberOfLines={1}
           >
             {title ?? ''}

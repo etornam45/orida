@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler'
 import '@/lib/location'
+import '@/lib/mapbox'
 
 import { REALTIME_EVENTS } from '@orida/shared'
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'

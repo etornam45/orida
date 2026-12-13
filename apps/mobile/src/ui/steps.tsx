@@ -6,27 +6,31 @@ import { colors } from './theme'
 const DOT = 24
 
 /**
- * Horizontal progress through a few labelled steps. Steps before `current` are done,
+ * Horizontal progress through a few labelled steps. The first and last marks sit on the
+ * edges, with the line filling the space between them. Steps before `current` are done,
  * `current` is in progress, the rest are upcoming. Use `current = steps.length` for all done.
  */
 export function Steps({ steps, current }: { steps: readonly string[]; current: number }) {
+  const last = steps.length - 1
+
   return (
-    <View style={{ flexDirection: 'row' }}>
-      {steps.map((label, index) => {
-        const done = index < current
-        const active = index === current
-        const lit = done || active
-        return (
-          <View key={label} style={{ flex: 1, alignItems: 'center', gap: 8 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
-              <View
-                style={{
-                  flex: 1,
-                  height: 2,
-                  backgroundColor:
-                    index === 0 ? 'transparent' : lit ? colors.primary : colors.hairline,
-                }}
-              />
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        {steps.map((label, index) => {
+          const done = index < current
+          const active = index === current
+          return (
+            <View
+              key={label}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                flex: index === 0 ? undefined : 1,
+              }}
+            >
+              {index > 0 ? (
+                <View style={{ flex: 1, height: 4, backgroundColor: colors.primary }} />
+              ) : null}
               <View
                 style={{
                   width: DOT,
@@ -36,7 +40,7 @@ export function Steps({ steps, current }: { steps: readonly string[]; current: n
                   justifyContent: 'center',
                   backgroundColor: done ? colors.primary : colors.white,
                   borderWidth: 2,
-                  borderColor: lit ? colors.primary : colors.hairline,
+                  borderColor: colors.primary,
                 }}
               >
                 {done ? (
@@ -52,25 +56,26 @@ export function Steps({ steps, current }: { steps: readonly string[]; current: n
                   />
                 ) : null}
               </View>
-              <View
-                style={{
-                  flex: 1,
-                  height: 2,
-                  backgroundColor:
-                    index === steps.length - 1
-                      ? 'transparent'
-                      : done
-                        ? colors.primary
-                        : colors.hairline,
-                }}
-              />
             </View>
-            <Text variant="caption" tone={lit ? 'ink' : 'muted'} align="center">
+          )
+        })}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        {steps.map((label, index) => {
+          const align = index === 0 ? 'left' : index === last ? 'right' : 'center'
+          return (
+            <Text
+              key={label}
+              variant="caption"
+              tone="primary"
+              align={align}
+              style={index === 0 || index === last ? undefined : { flex: 1 }}
+            >
               {label}
             </Text>
-          </View>
-        )
-      })}
+          )
+        })}
+      </View>
     </View>
   )
 }

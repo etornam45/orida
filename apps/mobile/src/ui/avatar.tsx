@@ -1,4 +1,4 @@
-import { View } from 'react-native'
+import { Image, View } from 'react-native'
 import { IconDuotone } from './icon'
 import { Text } from './text'
 import { colors } from './theme'
@@ -11,8 +11,38 @@ function initials(name: string | null | undefined): string {
     .join('')
 }
 
-/** Round avatar showing the person's initials, or a user glyph until they add a name. */
-export function Avatar({ name, size = 88 }: { name?: string | null; size?: number }) {
+/** Open Peeps portrait for a person's name. The same name always draws the same face. */
+export function portraitUri(name: string | null | undefined): string | null {
+  const seed = name?.trim()
+  if (!seed) return null
+  return `https://api.dicebear.com/11.x/open-peeps/png?skinColor=d08b5b,ae5d29,694d3d&seed=orida-${encodeURIComponent(seed)}&size=256`
+}
+
+/** Round avatar. `uri` is a portrait image; otherwise initials, or a user glyph until they add a name. */
+export function Avatar({
+  name,
+  size = 88,
+  uri,
+}: {
+  name?: string | null
+  size?: number
+  uri?: string | null
+}) {
+  if (uri) {
+    return (
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          overflow: 'hidden',
+          backgroundColor: colors.primarySoft,
+        }}
+      >
+        <Image source={{ uri }} style={{ width: size, height: size }} />
+      </View>
+    )
+  }
   const letters = initials(name)
   return (
     <View

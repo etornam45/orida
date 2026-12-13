@@ -5,13 +5,15 @@ import {
   type PackageSize,
   PhoneError,
   PLACES_SEARCH_MIN_CHARS,
+  proposedPriceError,
 } from '@orida/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ScrollView } from 'react-native'
-import { createOrder, errorText, quoteTrip, searchPlaces } from '@/lib/api'
+import { createOrder, errorText, quoteTrip, searchMapboxPlaces, searchPlaces } from '@/lib/api'
 import { formatGhsInput, parseGhs } from '@/lib/format'
+import { mergePlaceResults } from '@/lib/place-search'
 import { saveDeliveryCode } from '@/lib/session'
 import type { PlaceSummary } from '@/lib/types'
 import { Button, ListRow, type MapPoint, MapScreen, Price, Stack, Text, TextField } from '@/ui'
@@ -48,7 +50,9 @@ export default function NewOrder() {
   const [center, setCenter] = useState<MapPoint>(one(params.dropoffLat) ? initialDropoff : pickup)
   const [landmark, setLandmark] = useState(one(params.dropoffText))
   const [query, setQuery] = useState('')
-  const [debounced, setDebounced] = useState('')
+  const [catalogQuery, setCatalogQuery] = useState('')
+  const [mapboxQuery, setMapboxQuery] = useState('')
+  const [dropoffSource, setDropoffSource] = useState<'mapbox' | undefined>()
   const [size, setSize] = useState<PackageSize>(
     isSize(one(params.packageSize)) ? (one(params.packageSize) as PackageSize) : 'small',
   )
@@ -61,15 +65,31 @@ export default function NewOrder() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebounced(query.trim()), 300)
+    const timer = setTimeout(() => setCatalogQuery(query.trim()), 300)
     return () => clearTimeout(timer)
   }, [query])
 
-  const results = useQuery({
-    queryKey: ['place-search', 'dropoff', debounced, center.lat, center.lng],
-    enabled: debounced.length >= PLACES_SEARCH_MIN_CHARS && step === 'dropoff',
-    queryFn: () => searchPlaces(debounced, center.lat, center.lng),
+  useEffect(() => {
+    const timer = setTimeout(() => setMapboxQuery(query.trim()), 400)
+    return () => clearTimeout(timer)
+  }, [query])
+
+  const catalog = useQuery({
+    queryKey: ['place-search', 'dropoff', catalogQuery, center.lat, center.lng],
+    enabled: catalogQuery.length >= PLACES_SEARCH_MIN_CHARS && step === 'dropoff',
+    queryFn: () => searchPlaces(catalogQuery, center.lat, center.lng),
   })
+
+  const mapbox = useQuery({
+    queryKey: ['place-geocode', 'dropoff', mapboxQuery, center.lat, center.lng],
+    enabled: mapboxQuery.length >= PLACES_SEARCH_MIN_CHARS && step === 'dropoff',
+    queryFn: () => searchMapboxPlaces(mapboxQuery, center.lat, center.lng),
+  })
+
+  const results = useMemo(
+    () => mergePlaceResults(catalog.data ?? [], mapbox.data ?? []),
+    [catalog.data, mapbox.data],
+  )
 
   const quote = useQuery({
     queryKey: ['quote', pickup, center, landmark, size, step],
@@ -96,10 +116,11 @@ export default function NewOrder() {
 
   const create = useMutation({
     mutationFn: async () => {
-      if (!quote.data) throw new Error('Quote')
       const proposed = parseGhs(price)
-      if (proposed == null || proposed < quote.data.price.min || proposed > quote.data.price.max) {
-        throw new Error('Price is outside the quote')
+      const priceError = proposedPriceError(proposed, quote.data?.price, true)
+      if (priceError) throw new Error(priceError)
+      if (!quote.data || proposed == null) {
+        throw new Error('Get a price quote before placing the order.')
       }
       let receiverPhone = ''
       try {
@@ -110,7 +131,11 @@ export default function NewOrder() {
       }
       return createOrder({
         pickup: quote.data.pickup,
-        dropoff: { ...quote.data.dropoff, text: landmark.trim() || quote.data.dropoff.text },
+        dropoff: {
+          ...quote.data.dropoff,
+          text: landmark.trim() || quote.data.dropoff.text,
+          ...(dropoffSource === 'mapbox' ? { source: 'mapbox' as const } : {}),
+        },
         packageSize: size,
         receiverPhone,
         packageNote: packageNote.trim() || null,
@@ -128,6 +153,7 @@ export default function NewOrder() {
   function choosePlace(place: PlaceSummary) {
     setCenter({ lat: place.lat, lng: place.lng })
     setLandmark(place.name)
+    setDropoffSource(place.source === 'mapbox' ? 'mapbox' : undefined)
     setQuery('')
   }
 
@@ -189,12 +215,13 @@ export default function NewOrder() {
       pinIcon="packageOpen"
       center={center}
       onCenter={setCenter}
+      onUserMove={() => setDropoffSource(undefined)}
       sheet={
         <Stack space={24}>
           <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 280 }}>
             <Stack space={16}>
               <TextField value={query} onChangeText={setQuery} placeholder="Place" />
-              {(results.data ?? []).map((place) => (
+              {results.map((place) => (
                 <ListRow
                   key={place.id}
                   icon="pin"
