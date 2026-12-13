@@ -2,6 +2,8 @@ import { jwt } from '@elysiajs/jwt'
 import { ApiError, type UserRole } from '@orida/shared'
 import { Elysia } from 'elysia'
 import { env } from '../config/env'
+import { sql } from '../db/client'
+import { isUuid } from '../lib/ids'
 
 export interface AuthUser {
   id: string
@@ -28,6 +30,12 @@ export const auth = new Elysia({ name: 'auth' })
 
         const role = claims.role as UserRole
         if (roles !== true && !roles.includes(role)) throw ApiError.forbidden()
+
+        if (!isUuid(claims.sub)) throw ApiError.unauthenticated('Invalid or expired access token')
+        const [account] = await sql<{ id: string }[]>`
+          SELECT id FROM users WHERE id = ${claims.sub} LIMIT 1
+        `
+        if (!account) throw ApiError.unauthenticated('Invalid or expired access token')
 
         return {
           user: {

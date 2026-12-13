@@ -30,7 +30,7 @@ async function verify(phone: string, code: string) {
 describe('auth: OTP login', () => {
   beforeEach(async () => {
     await resetDatabase()
-    resetRateLimits()
+    await resetRateLimits()
   })
 
   it('requests an OTP, enqueues the SMS and verifies it', async () => {
@@ -124,7 +124,7 @@ describe('auth: OTP login', () => {
 describe('auth: sessions', () => {
   beforeEach(async () => {
     await resetDatabase()
-    resetRateLimits()
+    await resetRateLimits()
   })
 
   async function login() {
@@ -138,6 +138,24 @@ describe('auth: sessions', () => {
       refreshExpiresAt: string
     }
   }
+
+  it('ends the session when the account no longer exists', async () => {
+    const tokens = await login()
+    const me = await apiRequest('/v1/me', { token: tokens.accessToken })
+    expect(me.status).toBe(200)
+
+    await sql`DELETE FROM users WHERE id = ${me.body.id}`
+
+    const gone = await apiRequest('/v1/me', { token: tokens.accessToken })
+    expect(gone.status).toBe(401)
+    expect(gone.body.code).toBe('UNAUTHENTICATED')
+
+    const refresh = await apiRequest('/v1/auth/refresh', {
+      method: 'POST',
+      body: { refreshToken: tokens.refreshToken },
+    })
+    expect(refresh.status).toBe(401)
+  })
 
   it('uses the access token on an authenticated route', async () => {
     const tokens = await login()
