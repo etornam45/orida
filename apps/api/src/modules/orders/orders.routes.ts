@@ -4,8 +4,8 @@ import { checkRateLimit } from '../../lib/rate-limit'
 import { auth, memberRoles } from '../../plugins/auth'
 import * as service from './orders.service'
 
-function limit(key: string, max: number, windowMs: number): void {
-  if (!checkRateLimit(key, max, windowMs).allowed) throw ApiError.rateLimited()
+async function limit(key: string, max: number, windowMs: number): Promise<void> {
+  if (!(await checkRateLimit(key, max, windowMs)).allowed) throw ApiError.rateLimited()
 }
 
 const point = t.Object({
@@ -13,6 +13,7 @@ const point = t.Object({
   lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
   lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),
   text: t.Optional(t.String({ maxLength: 200 })),
+  source: t.Optional(t.Literal('mapbox')),
 })
 
 const orderParams = t.Object({ id: t.String({ maxLength: 36 }) })
@@ -32,8 +33,8 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
   .use(auth)
   .post(
     '/',
-    ({ user, body, set }) => {
-      limit(`orders:create:${user.id}`, 10, 60_000)
+    async ({ user, body, set }) => {
+      await limit(`orders:create:${user.id}`, 10, 60_000)
       set.status = 201
       return service.createOrder(user.id, body)
     },
@@ -60,8 +61,8 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
   })
   .post(
     '/:id/cancel',
-    ({ user, params, body }) => {
-      limit(`orders:cancel:${user.id}`, 30, 60_000)
+    async ({ user, params, body }) => {
+      await limit(`orders:cancel:${user.id}`, 30, 60_000)
       return service.cancelOrder(user, params.id, body.reason ?? null)
     },
     {
@@ -74,16 +75,16 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
   )
   .post(
     '/:id/delivery-code',
-    ({ user, params }) => {
-      limit(`orders:code:${user.id}`, 10, 60_000)
+    async ({ user, params }) => {
+      await limit(`orders:code:${user.id}`, 10, 60_000)
       return service.rotateDeliveryCode(user, params.id)
     },
     { auth: ['customer', 'admin'], params: orderParams },
   )
   .post(
     '/:id/pickup',
-    ({ user, params, body }) => {
-      limit(`orders:pickup:${user.id}`, 30, 60_000)
+    async ({ user, params, body }) => {
+      await limit(`orders:pickup:${user.id}`, 30, 60_000)
       return service.markPickedUp(user, params.id, body?.photoKey ?? null)
     },
     {
@@ -96,8 +97,8 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
   )
   .post(
     '/:id/deliver',
-    ({ user, params, body }) => {
-      limit(`orders:deliver:${user.id}`, 30, 60_000)
+    async ({ user, params, body }) => {
+      await limit(`orders:deliver:${user.id}`, 30, 60_000)
       const code = body.otp ?? body.deliveryCode
       if (!code) throw ApiError.validation('deliveryCode is required')
       return service.markDelivered(user, params.id, code, body.photoKey ?? null)
@@ -114,16 +115,16 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
   )
   .post(
     '/:id/complete',
-    ({ user, params }) => {
-      limit(`orders:complete:${user.id}`, 30, 60_000)
+    async ({ user, params }) => {
+      await limit(`orders:complete:${user.id}`, 30, 60_000)
       return service.completeOrder(user, params.id)
     },
     { auth: ['customer', 'admin'], params: orderParams },
   )
   .post(
     '/:id/raise-price',
-    ({ user, params, body }) => {
-      limit(`orders:raise:${user.id}`, 20, 60_000)
+    async ({ user, params, body }) => {
+      await limit(`orders:raise:${user.id}`, 20, 60_000)
       return service.raisePrice(user, params.id, body.price)
     },
     {
@@ -134,8 +135,8 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
   )
   .post(
     '/:id/rating',
-    ({ user, params, body }) => {
-      limit(`orders:rating:${user.id}`, 20, 60_000)
+    async ({ user, params, body }) => {
+      await limit(`orders:rating:${user.id}`, 20, 60_000)
       return service.rateOrder(user, params.id, body.stars, body.comment ?? null)
     },
     {
@@ -149,8 +150,8 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
   )
   .post(
     '/:id/dispute',
-    ({ user, params, body }) => {
-      limit(`orders:dispute:${user.id}`, 10, 60_000)
+    async ({ user, params, body }) => {
+      await limit(`orders:dispute:${user.id}`, 10, 60_000)
       return service.openDispute(user, params.id, body.reason)
     },
     {
@@ -161,16 +162,16 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
   )
   .post(
     '/:id/accept',
-    ({ user, params }) => {
-      limit(`orders:accept:${user.id}`, 60, 60_000)
+    async ({ user, params }) => {
+      await limit(`orders:accept:${user.id}`, 60, 60_000)
       return service.acceptFixedPrice(user, params.id)
     },
     { auth: memberRoles, params: orderParams },
   )
   .put(
     '/:id/pickup-pin',
-    ({ user, params, body }) => {
-      limit(`orders:pickup-pin:${user.id}`, 30, 60_000)
+    async ({ user, params, body }) => {
+      await limit(`orders:pickup-pin:${user.id}`, 30, 60_000)
       return service.setPickupPin(user, params.id, body.lat, body.lng)
     },
     {
@@ -184,8 +185,8 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
   )
   .post(
     '/:id/rider-cancel',
-    ({ user, params, body }) => {
-      limit(`orders:rider-cancel:${user.id}`, 20, 60_000)
+    async ({ user, params, body }) => {
+      await limit(`orders:rider-cancel:${user.id}`, 20, 60_000)
       return service.riderCancel(user, params.id, body.reason)
     },
     {
@@ -209,8 +210,8 @@ export const myOrderRoutes = new Elysia({ prefix: '/me/orders' })
 
 export const riderOrderRoutes = new Elysia({ prefix: '/rider/orders' }).use(auth).get(
   '/available',
-  ({ user, query }) => {
-    limit(`orders:available:${user.id}`, 60, 60_000)
+  async ({ user, query }) => {
+    await limit(`orders:available:${user.id}`, 60, 60_000)
     return service.listAvailableOrders(user, query)
   },
   {

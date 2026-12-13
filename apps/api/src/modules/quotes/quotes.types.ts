@@ -5,6 +5,8 @@ export interface QuotePointInput {
   lat?: number
   lng?: number
   text?: string
+  // Temporary Mapbox suggestion confirmed without moving the pin.
+  source?: 'mapbox'
 }
 
 export interface QuoteBody {

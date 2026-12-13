@@ -4,11 +4,9 @@ import {
   calculatePriceBand,
   GeoError,
   isWithinServiceArea,
-  QUOTE_MAX_DISTANCE_M,
-  QUOTE_MIN_DISTANCE_M,
-  SERVICE_AREA_RADIUS_M,
 } from '@orida/shared'
 import { sql } from '../../db/client'
+import { getServiceConfig } from '../config/app-settings'
 import { getPlace } from '../places/places.service'
 import { getPricingConfig } from './pricing-config'
 import type { QuoteBody, QuotePointInput, QuoteResult, ResolvedQuotePoint } from './quotes.types'
@@ -24,6 +22,8 @@ async function resolvePoint(input: QuotePointInput): Promise<ResolvedQuotePoint>
     }
   }
 
+  // Quotes keep temporary Mapbox coordinates for the price preview. Permanent
+  // geocoding runs only when the order (or saved place) is created.
   if (input.lat === undefined || input.lng === undefined) {
     throw ApiError.validation('Each point needs a placeId or both lat and lng')
   }
@@ -42,10 +42,14 @@ async function resolvePoint(input: QuotePointInput): Promise<ResolvedQuotePoint>
   }
 }
 
-function requireInServiceArea(point: ResolvedQuotePoint, field: string): void {
-  if (!isWithinServiceArea(point)) {
+function requireInServiceArea(
+  point: ResolvedQuotePoint,
+  field: string,
+  service: Awaited<ReturnType<typeof getServiceConfig>>,
+): void {
+  if (!isWithinServiceArea(point, { lat: service.lat, lng: service.lng }, service.radiusM)) {
     throw new ApiError('OUTSIDE_SERVICE_AREA', 422, `${field} is outside the Orida service area`, {
-      radiusM: SERVICE_AREA_RADIUS_M,
+      radiusM: service.radiusM,
     })
   }
 }
@@ -61,20 +65,21 @@ async function distanceMeters(a: ResolvedQuotePoint, b: ResolvedQuotePoint): Pro
 }
 
 export async function createQuote(body: QuoteBody): Promise<QuoteResult> {
-  const [pickup, dropoff, config] = await Promise.all([
+  const [pickup, dropoff, config, service] = await Promise.all([
     resolvePoint(body.pickup),
     resolvePoint(body.dropoff),
     getPricingConfig(),
+    getServiceConfig(),
   ])
 
-  requireInServiceArea(pickup, 'Pickup')
-  requireInServiceArea(dropoff, 'Dropoff')
+  requireInServiceArea(pickup, 'Pickup', service)
+  requireInServiceArea(dropoff, 'Dropoff', service)
 
   const distanceM = await distanceMeters(pickup, dropoff)
-  if (distanceM < QUOTE_MIN_DISTANCE_M) {
+  if (distanceM < service.quoteMinM) {
     throw new ApiError('QUOTE_DISTANCE_INVALID', 422, 'Pickup and dropoff are too close together')
   }
-  if (distanceM > QUOTE_MAX_DISTANCE_M) {
+  if (distanceM > service.quoteMaxM) {
     throw new ApiError('QUOTE_DISTANCE_INVALID', 422, 'This delivery distance is too long')
   }
 

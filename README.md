@@ -88,6 +88,20 @@ Postgres only applies `POSTGRES_PASSWORD` on first volume init. If `password aut
 
 If an older Coolify deploy left a directory at `/etc/garage.toml`, remove that mount/volume, then redeploy.
 
+## Mobile env
+
+Copy [`apps/mobile/.env.example`](apps/mobile/.env.example) → `apps/mobile/.env`:
+
+```env
+EXPO_PUBLIC_API_URL=https://orida.tolano.app
+EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN=pk.…
+```
+
+- Dev without `.env`: iOS Simulator → `http://localhost:3000`, Android emulator → `http://10.0.2.2:3000`
+- Release / EAS: `EXPO_PUBLIC_API_URL` must be `https://` (set in `apps/mobile/eas.json` for `preview` and `production`)
+- Mapbox: set `EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN` locally and in EAS. The map needs a native rebuild (`npx expo run:ios` / `run:android` or EAS). It does not run in Expo Go.
+- API geocoding: set `MAPBOX_ACCESS_TOKEN` in the API env (same public token) so address search can call Mapbox
+
 ## Run the apps
 
 ```bash

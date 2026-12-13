@@ -1,3 +1,5 @@
+export type PlaceSource = 'catalog' | 'mapbox'
+
 export interface PlaceSummary {
   id: string
   name: string
@@ -7,6 +9,7 @@ export interface PlaceSummary {
   lat: number
   lng: number
   distanceM: number | null
+  source: PlaceSource
 }
 
 export interface SearchPlacesInput {

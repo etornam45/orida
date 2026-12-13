@@ -3,25 +3,24 @@ import {
   assertLatLng,
   feeForDistance,
   GeoError,
-  MAX_ACTIVE_ORDERS_PER_USER,
   normalizePhone,
   ORDER_CANCEL_REVERSAL_WINDOW_MS,
-  ORDER_SEARCH_TTL_MS,
   type OrderStatus,
   PhoneError,
   REALTIME_EVENTS,
-  RIDER_REVERSAL_WEEKLY_CAP,
-  SEARCH_WIDEN_DELAY_MS,
 } from '@orida/shared'
 import { sql } from '../../db/client'
 import { isUniqueViolation } from '../../lib/db-errors'
 import { isUuid } from '../../lib/ids'
+import { permanentGeocode } from '../../lib/mapbox-geocode'
 import { generateOtpCode, hashOtp, verifyOtp } from '../../lib/otp'
 import { newId } from '../../lib/tokens'
 import { cancelJob, enqueue } from '../../queue/enqueue'
+import { getLimitsConfig, getOffersConfig, getWalletConfig } from '../config/app-settings'
 import * as offersRepo from '../offers/offers.repo'
 import { getFeeTiers } from '../quotes/fee-config'
 import { createQuote } from '../quotes/quotes.service'
+import type { QuotePointInput } from '../quotes/quotes.types'
 import { publishOrder, publishRiderFeed, publishUser } from '../realtime/publish'
 import * as walletService from '../wallet/wallet.service'
 import { generateOrderShortCode } from './orders.code'
@@ -103,6 +102,23 @@ function requireStatus(row: repo.OrderRow, expected: OrderStatus, message: strin
   }
 }
 
+async function materializePoint(input: QuotePointInput): Promise<QuotePointInput> {
+  if (input.source !== 'mapbox') return input
+  const text = input.text?.trim()
+  if (!text) throw ApiError.validation('Mapbox places need an address text')
+  let expected: { lat: number; lng: number } | undefined
+  if (input.lat !== undefined && input.lng !== undefined) {
+    try {
+      expected = assertLatLng({ lat: input.lat, lng: input.lng })
+    } catch (error) {
+      if (error instanceof GeoError) throw ApiError.validation(error.message)
+      throw error
+    }
+  }
+  const hit = await permanentGeocode({ q: text, expected })
+  return { lat: hit.lat, lng: hit.lng, text: hit.name }
+}
+
 export async function createOrder(userId: string, body: CreateOrderBody): Promise<CreatedOrder> {
   if (await repo.isUserBlocked(userId)) {
     throw ApiError.forbidden('Your account is blocked. Contact Orida support.')
@@ -112,9 +128,14 @@ export async function createOrder(userId: string, body: CreateOrderBody): Promis
     throw ApiError.forbidden('Your account is temporarily blocked from creating orders')
   }
 
+  const [pickup, dropoff] = await Promise.all([
+    materializePoint(body.pickup),
+    materializePoint(body.dropoff),
+  ])
+
   const quote = await createQuote({
-    pickup: body.pickup,
-    dropoff: body.dropoff,
+    pickup,
+    dropoff,
     packageSize: body.packageSize,
   })
 
@@ -142,7 +163,9 @@ export async function createOrder(userId: string, body: CreateOrderBody): Promis
   const deliveryCode = generateOtpCode()
   const deliveryOtpHash = await hashOtp(deliveryCode)
   const orderId = newId()
-  const searchExpiresAt = new Date(Date.now() + ORDER_SEARCH_TTL_MS)
+  const timing = await getOffersConfig()
+  const limits = await getLimitsConfig()
+  const searchExpiresAt = new Date(Date.now() + timing.searchTtlMs)
 
   let created: repo.OrderRow | null = null
 
@@ -156,12 +179,12 @@ export async function createOrder(userId: string, body: CreateOrderBody): Promis
         }
 
         const activeCount = await repo.countActiveForCustomer(tx, userId)
-        if (activeCount >= MAX_ACTIVE_ORDERS_PER_USER) {
+        if (activeCount >= limits.maxActiveOrders) {
           throw new ApiError(
             'ORDER_ACTIVE_LIMIT_REACHED',
             409,
             'You already have an active order. Finish or cancel it first.',
-            { limit: MAX_ACTIVE_ORDERS_PER_USER },
+            { limit: limits.maxActiveOrders },
           )
         }
 
@@ -204,7 +227,7 @@ export async function createOrder(userId: string, body: CreateOrderBody): Promis
           { orderId: row.id },
           {
             key: `order-expire:${row.id}`,
-            delayMs: ORDER_SEARCH_TTL_MS,
+            delayMs: timing.searchTtlMs,
           },
         )
 
@@ -214,7 +237,7 @@ export async function createOrder(userId: string, body: CreateOrderBody): Promis
           { orderId: row.id },
           {
             key: `order-widen:${row.id}`,
-            delayMs: SEARCH_WIDEN_DELAY_MS,
+            delayMs: timing.widenDelayMs,
           },
         )
 
@@ -318,8 +341,9 @@ export async function cancelOrder(
       const canReverse = withinWindow || pingsSinceConfirm === 0
       const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
       const reversals = await walletService.countReversalsSince(order.rider_id, weekAgo)
+      const wallet = await getWalletConfig()
 
-      if (canReverse && reversals < RIDER_REVERSAL_WEEKLY_CAP) {
+      if (canReverse && reversals < wallet.reversalWeeklyCap) {
         reversal = await walletService.reverseFee(tx, {
           orderId,
           note: 'Customer cancelled before pickup',
@@ -370,6 +394,12 @@ export async function cancelOrder(
   await publishUser(outcome.order.customer_id, REALTIME_EVENTS.orderStatus, detail, orderId)
   if (outcome.order.rider_id) {
     await publishUser(outcome.order.rider_id, REALTIME_EVENTS.orderStatus, detail, orderId)
+    await enqueue(sql, 'notify.push', {
+      userId: outcome.order.rider_id,
+      type: 'order.cancelled',
+      orderId,
+      body: 'The customer cancelled this delivery.',
+    })
   }
 
   return detail
@@ -438,6 +468,12 @@ export async function adminCancelOrder(
   await publishUser(outcome.order.customer_id, REALTIME_EVENTS.orderStatus, detail, orderId)
   if (outcome.order.rider_id) {
     await publishUser(outcome.order.rider_id, REALTIME_EVENTS.orderStatus, detail, orderId)
+    await enqueue(sql, 'notify.push', {
+      userId: outcome.order.rider_id,
+      type: 'order.cancelled',
+      orderId,
+      body: 'Support cancelled this delivery.',
+    })
   }
   return detail
 }
@@ -792,6 +828,12 @@ export async function riderCancel(
   await publishOrder(orderId, REALTIME_EVENTS.orderStatus, detail, orderId)
   await publishUser(row.customer_id, REALTIME_EVENTS.orderStatus, detail, orderId)
   await publishUser(actor.id, REALTIME_EVENTS.orderStatus, detail, orderId)
+  await enqueue(sql, 'notify.push', {
+    userId: row.customer_id,
+    type: 'order.cancelled',
+    orderId,
+    body: 'Your rider cancelled this delivery.',
+  })
   return detail
 }
 

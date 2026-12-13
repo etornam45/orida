@@ -16,7 +16,7 @@ export const reportsDaily: TaskDef = {
         COALESCE((SELECT sum(amount) FROM ledger_entries
           WHERE type = 'fee_accrual' AND created_at >= now() - interval '1 day'), 0)::int AS fees,
         COALESCE((SELECT sum(amount) FROM rider_topups
-          WHERE status = 'succeeded' AND credited_at >= now() - interval '1 day'), 0)::int AS topups
+          WHERE status = 'succeeded' AND updated_at >= now() - interval '1 day'), 0)::int AS topups
     `
     const [disputes] = await sql<{ open: number }[]>`
       SELECT count(*)::int AS open FROM disputes WHERE status = 'open'

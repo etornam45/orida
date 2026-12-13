@@ -45,7 +45,7 @@ let token = ''
 
 beforeEach(async () => {
   await resetDatabase()
-  resetRateLimits()
+  await resetRateLimits()
   token = (await loginAs()).token
   await seedPlaces()
 })
@@ -120,6 +120,19 @@ describe('places: nearby and reverse', () => {
     const response = await apiRequest('/v1/places/reverse?lat=5.6037&lng=-0.187', { token })
     expect(response.status).toBe(200)
     expect(response.body.place).toBeNull()
+  })
+})
+
+describe('places: geocode', () => {
+  it('requires auth', async () => {
+    const response = await apiRequest('/v1/places/geocode?q=Kejetia')
+    expect(response.status).toBe(401)
+  })
+
+  it('returns a list (empty when Mapbox is unavailable)', async () => {
+    const response = await apiRequest('/v1/places/geocode?q=Kejetia', { token })
+    expect(response.status).toBe(200)
+    expect(Array.isArray(response.body)).toBe(true)
   })
 })
 

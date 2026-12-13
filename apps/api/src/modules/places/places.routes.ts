@@ -4,16 +4,16 @@ import { checkRateLimit } from '../../lib/rate-limit'
 import { auth } from '../../plugins/auth'
 import * as service from './places.service'
 
-function limit(key: string, max: number, windowMs: number): void {
-  if (!checkRateLimit(key, max, windowMs).allowed) throw ApiError.rateLimited()
+async function limit(key: string, max: number, windowMs: number): Promise<void> {
+  if (!(await checkRateLimit(key, max, windowMs)).allowed) throw ApiError.rateLimited()
 }
 
 export const placeRoutes = new Elysia({ prefix: '/places' })
   .use(auth)
   .get(
     '/search',
-    ({ user, query }) => {
-      limit(`places:search:${user.id}`, 120, 60_000)
+    async ({ user, query }) => {
+      await limit(`places:search:${user.id}`, 120, 60_000)
       return service.searchPlaces(query)
     },
     {
@@ -27,9 +27,25 @@ export const placeRoutes = new Elysia({ prefix: '/places' })
     },
   )
   .get(
+    '/geocode',
+    async ({ user, query }) => {
+      await limit(`places:geocode:${user.id}`, 60, 60_000)
+      return service.searchMapboxPlaces(query)
+    },
+    {
+      auth: true,
+      query: t.Object({
+        q: t.String({ minLength: 1, maxLength: 80 }),
+        lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
+        lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),
+        limit: t.Optional(t.Numeric({ minimum: 1, maximum: 5 })),
+      }),
+    },
+  )
+  .get(
     '/nearby',
-    ({ user, query }) => {
-      limit(`places:nearby:${user.id}`, 60, 60_000)
+    async ({ user, query }) => {
+      await limit(`places:nearby:${user.id}`, 60, 60_000)
       return service.nearbyPlaces(query)
     },
     {
@@ -44,8 +60,8 @@ export const placeRoutes = new Elysia({ prefix: '/places' })
   )
   .get(
     '/reverse',
-    ({ user, query }) => {
-      limit(`places:reverse:${user.id}`, 60, 60_000)
+    async ({ user, query }) => {
+      await limit(`places:reverse:${user.id}`, 60, 60_000)
       return service.reversePlace(query.lat, query.lng, query.radiusM)
     },
     {
@@ -59,8 +75,8 @@ export const placeRoutes = new Elysia({ prefix: '/places' })
   )
   .get(
     '/:id',
-    ({ user, params }) => {
-      limit(`places:get:${user.id}`, 120, 60_000)
+    async ({ user, params }) => {
+      await limit(`places:get:${user.id}`, 120, 60_000)
       return service.getPlace(params.id)
     },
     {

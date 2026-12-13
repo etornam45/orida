@@ -2,6 +2,7 @@ import {
   ApiError,
   assertLatLng,
   GeoError,
+  MAPBOX_SEARCH_LIMIT,
   PLACES_NEARBY_MAX_RADIUS_M,
   PLACES_NEARBY_RADIUS_M,
   PLACES_REVERSE_MAX_RADIUS_M,
@@ -10,6 +11,7 @@ import {
   PLACES_SEARCH_MAX_LIMIT,
   PLACES_SEARCH_MIN_CHARS,
 } from '@orida/shared'
+import { temporaryGeocode } from '../../lib/mapbox-geocode'
 import * as repo from './places.repo'
 import type { NearbyPlacesInput, PlaceSummary, SearchPlacesInput } from './places.types'
 
@@ -50,6 +52,37 @@ export async function searchPlaces(
   }
 
   return repo.searchPlaces({ q, lat, lng, limit: clampLimit(input.limit) })
+}
+
+export async function searchMapboxPlaces(
+  input: Omit<SearchPlacesInput, 'limit'> & { limit?: number },
+): Promise<PlaceSummary[]> {
+  const q = input.q.trim()
+  if (q.length < PLACES_SEARCH_MIN_CHARS) {
+    throw ApiError.validation(`Search needs at least ${PLACES_SEARCH_MIN_CHARS} characters`)
+  }
+
+  let lat: number | undefined
+  let lng: number | undefined
+  if (input.lat !== undefined || input.lng !== undefined) {
+    const point = parsePoint(input.lat, input.lng)
+    lat = point.lat
+    lng = point.lng
+  }
+
+  const limit = Math.min(MAPBOX_SEARCH_LIMIT, clampLimit(input.limit))
+  const hits = await temporaryGeocode({ q, lat, lng, limit })
+  return hits.map((hit) => ({
+    id: hit.id,
+    name: hit.name,
+    altNames: [],
+    category: null,
+    area: hit.area,
+    lat: hit.lat,
+    lng: hit.lng,
+    distanceM: null,
+    source: 'mapbox' as const,
+  }))
 }
 
 export async function nearbyPlaces(

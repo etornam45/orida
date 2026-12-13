@@ -15,6 +15,17 @@ export async function countRecentOtps(phoneE164: string, since: Date): Promise<n
   return Number(row?.value ?? 0)
 }
 
+/** When the oldest code in the window was sent, so the caller can say when another is allowed. */
+export async function oldestRecentOtpAt(phoneE164: string, since: Date): Promise<Date | null> {
+  const [row] = await db
+    .select({ createdAt: otpCodes.createdAt })
+    .from(otpCodes)
+    .where(and(eq(otpCodes.phoneE164, phoneE164), gt(otpCodes.createdAt, since)))
+    .orderBy(otpCodes.createdAt)
+    .limit(1)
+  return row?.createdAt ?? null
+}
+
 export async function insertOtp(values: typeof otpCodes.$inferInsert): Promise<void> {
   await db.insert(otpCodes).values(values)
 }
@@ -53,6 +64,16 @@ export async function upsertUser(tx: Tx, phoneE164: string): Promise<UserRow> {
     })
     .returning()
   if (!row) throw new Error('Failed to upsert user')
+  return row
+}
+
+export async function setUserRole(tx: Tx, id: string, role: UserRow['role']): Promise<UserRow> {
+  const [row] = await tx
+    .update(users)
+    .set({ role, updatedAt: sql`now()` })
+    .where(eq(users.id, id))
+    .returning()
+  if (!row) throw new Error('Failed to update user role')
   return row
 }
 

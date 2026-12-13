@@ -1,6 +1,8 @@
-import { ApiError, assertLatLng, GeoError, SAVED_PLACES_MAX } from '@orida/shared'
+import { ApiError, assertLatLng, GeoError } from '@orida/shared'
 import { sql } from '../../db/client'
+import { permanentGeocode } from '../../lib/mapbox-geocode'
 import { newId } from '../../lib/tokens'
+import { getLimitsConfig } from '../config/app-settings'
 import { getPlace } from '../places/places.service'
 import * as repo from './saved-places.repo'
 import type { SavedPlace, SavedPlacePoint, UpdateSavedPlaceInput } from './saved-places.types'
@@ -57,6 +59,7 @@ export interface CreateSavedPlaceBody {
   lng?: number
   addressText?: string
   landmark?: string | null
+  source?: 'mapbox'
 }
 
 export async function createSavedPlace(
@@ -75,6 +78,21 @@ export async function createSavedPlace(
       addressText: body.addressText ? requireAddress(body.addressText) : place.name,
       landmark: requireLandmark(body.landmark),
     }
+  } else if (body.source === 'mapbox') {
+    if (!body.addressText) throw ApiError.validation('addressText is required for Mapbox places')
+    const addressText = requireAddress(body.addressText)
+    let expected: { lat: number; lng: number } | undefined
+    if (body.lat !== undefined || body.lng !== undefined) {
+      expected = requirePoint(body.lat, body.lng)
+    }
+    const hit = await permanentGeocode({ q: addressText, expected })
+    point = {
+      lat: hit.lat,
+      lng: hit.lng,
+      label,
+      addressText: hit.name,
+      landmark: requireLandmark(body.landmark),
+    }
   } else {
     const coordinates = requirePoint(body.lat, body.lng)
     if (!body.addressText) throw ApiError.validation('addressText is required for pinned places')
@@ -89,11 +107,12 @@ export async function createSavedPlace(
   return sql.begin(async (tx) => {
     await repo.lockUser(tx, userId)
     const count = await repo.countForUser(tx, userId)
-    if (count >= SAVED_PLACES_MAX) {
+    const limits = await getLimitsConfig()
+    if (count >= limits.savedPlacesMax) {
       throw new ApiError(
         'SAVED_PLACE_LIMIT_REACHED',
         409,
-        `You can save up to ${SAVED_PLACES_MAX} places`,
+        `You can save up to ${limits.savedPlacesMax} places`,
       )
     }
     return repo.createForUser(tx, userId, newId(), point)

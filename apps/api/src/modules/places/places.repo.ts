@@ -22,6 +22,7 @@ function toPlace(row: PlaceRow): PlaceSummary {
     lat: Number(row.lat),
     lng: Number(row.lng),
     distanceM: row.distance_m === null ? null : Math.round(Number(row.distance_m)),
+    source: 'catalog',
   }
 }
 

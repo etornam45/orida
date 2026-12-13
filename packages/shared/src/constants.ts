@@ -56,6 +56,9 @@ export const PLACES_NEARBY_RADIUS_M = 2_000
 export const PLACES_NEARBY_MAX_RADIUS_M = 20_000
 export const PLACES_REVERSE_RADIUS_M = 150
 export const PLACES_REVERSE_MAX_RADIUS_M = 500
+export const MAPBOX_SEARCH_LIMIT = 5
+export const MAPBOX_DEDUP_RADIUS_M = 50
+export const MAPBOX_PERMANENT_MAX_DRIFT_M = 200
 
 export const SAVED_PLACES_MAX = 20
 

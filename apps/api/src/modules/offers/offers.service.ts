@@ -1,8 +1,6 @@
 import {
   ApiError,
   feeForDistance,
-  MAX_NEGOTIATION_ROUNDS,
-  OFFER_TTL_MS,
   type OfferBy,
   REALTIME_EVENTS,
 } from '@orida/shared'
@@ -11,6 +9,7 @@ import { isUniqueViolation } from '../../lib/db-errors'
 import { isUuid } from '../../lib/ids'
 import { newId } from '../../lib/tokens'
 import { cancelJob, enqueue } from '../../queue/enqueue'
+import { getOffersConfig } from '../config/app-settings'
 import * as ordersRepo from '../orders/orders.repo'
 import { ORDER_EVENT, type OrderActor } from '../orders/orders.types'
 import { getFeeTiers } from '../quotes/fee-config'
@@ -119,7 +118,8 @@ export async function createOffer(
   await walletService.assertCanGoOnline(actor.id)
 
   const offerId = newId()
-  const expiresAt = new Date(Date.now() + OFFER_TTL_MS)
+  const timing = await getOffersConfig()
+  const expiresAt = new Date(Date.now() + timing.ttlMs)
   const etaMinutes = requireEta(body.etaMinutes)
   let customerId = ''
 
@@ -161,7 +161,7 @@ export async function createOffer(
         tx,
         'offer.expire',
         { offerId },
-        { key: `offer-expire:${offerId}`, delayMs: OFFER_TTL_MS },
+        { key: `offer-expire:${offerId}`, delayMs: timing.ttlMs },
       )
     })
   } catch (error) {
@@ -324,7 +324,8 @@ export async function counterOffer(
   requireUuid(offerId, 'Offer not found')
 
   const newOfferId = newId()
-  const expiresAt = new Date(Date.now() + OFFER_TTL_MS)
+  const timing = await getOffersConfig()
+  const expiresAt = new Date(Date.now() + timing.ttlMs)
   let customerId = ''
   let riderId = ''
 
@@ -342,12 +343,12 @@ export async function counterOffer(
     requireOfferPending(parent)
     requirePrice(order, body.price)
 
-    if (parent.round >= MAX_NEGOTIATION_ROUNDS) {
+    if (parent.round >= timing.maxRounds) {
       throw new ApiError(
         'OFFER_ROUND_LIMIT_REACHED',
         409,
         'The negotiation round limit has been reached',
-        { rounds: MAX_NEGOTIATION_ROUNDS },
+        { rounds: timing.maxRounds },
       )
     }
 
@@ -392,7 +393,7 @@ export async function counterOffer(
       tx,
       'offer.expire',
       { offerId: newOfferId },
-      { key: `offer-expire:${newOfferId}`, delayMs: OFFER_TTL_MS },
+      { key: `offer-expire:${newOfferId}`, delayMs: timing.ttlMs },
     )
   })
 

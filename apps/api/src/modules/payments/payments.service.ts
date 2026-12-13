@@ -1,7 +1,5 @@
 import {
   ApiError,
-  MAX_TOPUP_PESEWAS,
-  MIN_TOPUP_PESEWAS,
   type MomoNetwork,
   REALTIME_EVENTS,
   TOPUP_EXPIRE_MS,
@@ -19,6 +17,7 @@ import * as walletRepo from '../wallet/wallet.repo'
 import * as walletService from '../wallet/wallet.service'
 import type { Topup } from '../wallet/wallet.types'
 import * as repo from './payments.repo'
+import { getTopupConfig } from '../config/app-settings'
 import { getPaymentProvider } from './providers'
 
 type Tx = postgres.TransactionSql
@@ -36,17 +35,18 @@ export interface InitiateTopupResult {
   status: string
 }
 
-function validateTopupInput(input: InitiateTopupInput): void {
+async function validateTopupInput(input: InitiateTopupInput): Promise<void> {
+  const limits = await getTopupConfig()
   if (
     !Number.isSafeInteger(input.amount) ||
-    input.amount < MIN_TOPUP_PESEWAS ||
-    input.amount > MAX_TOPUP_PESEWAS
+    input.amount < limits.min ||
+    input.amount > limits.max
   ) {
     throw new ApiError(
       'TOPUP_AMOUNT_INVALID',
       422,
-      `amount must be between ${MIN_TOPUP_PESEWAS} and ${MAX_TOPUP_PESEWAS} pesewas`,
-      { min: MIN_TOPUP_PESEWAS, max: MAX_TOPUP_PESEWAS },
+      `amount must be between ${limits.min} and ${limits.max} pesewas`,
+      { min: limits.min, max: limits.max },
     )
   }
   if (!/^0[2-5]\d{8}$/.test(input.momoNumber)) {
@@ -83,7 +83,7 @@ export async function initiateTopup(
   riderId: string,
   input: InitiateTopupInput,
 ): Promise<InitiateTopupResult> {
-  validateTopupInput(input)
+  await validateTopupInput(input)
 
   const profile = await ordersRepo.findRiderProfile(riderId)
   if (profile?.status !== 'approved') {

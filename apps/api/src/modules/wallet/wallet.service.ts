@@ -1,7 +1,7 @@
 import { type AccountStatus, ApiError, type LedgerEntryType, REALTIME_EVENTS } from '@orida/shared'
 import type postgres from 'postgres'
-import { env } from '../../config/env'
 import { sql } from '../../db/client'
+import { getWalletConfig } from '../config/app-settings'
 import { logger } from '../../lib/logger'
 import { publishUser } from '../realtime/publish'
 import * as repo from './wallet.repo'
@@ -15,7 +15,8 @@ function asDate(value: Date | string | null): Date | null {
   return value ? new Date(value) : null
 }
 
-function toSnapshot(row: repo.AccountRow): WalletSnapshot {
+async function toSnapshot(row: repo.AccountRow): Promise<WalletSnapshot> {
+  const wallet = await getWalletConfig()
   const balance = Number(row.balance)
   const creditLimit = Number(row.credit_limit)
   const negativeSince = row.negative_since ? new Date(row.negative_since) : null
@@ -27,15 +28,15 @@ function toSnapshot(row: repo.AccountRow): WalletSnapshot {
     available: balance + creditLimit,
     status: row.status,
     negativeSince: negativeSince?.toISOString() ?? null,
-    minOnlineAvailable: env.RIDER_MIN_ONLINE_AVAILABLE,
+    minOnlineAvailable: wallet.minOnlineAvailable,
     dunning: {
-      restrictAfterDays: env.DUNNING_RESTRICT_AFTER_DAYS,
-      blockAfterDays: env.DUNNING_BLOCK_AFTER_DAYS,
+      restrictAfterDays: wallet.restrictAfterDays,
+      blockAfterDays: wallet.blockAfterDays,
       restrictAt: negativeSince
-        ? new Date(negativeSince.getTime() + env.DUNNING_RESTRICT_AFTER_DAYS * DAY_MS).toISOString()
+        ? new Date(negativeSince.getTime() + wallet.restrictAfterDays * DAY_MS).toISOString()
         : null,
       blockAt: negativeSince
-        ? new Date(negativeSince.getTime() + env.DUNNING_BLOCK_AFTER_DAYS * DAY_MS).toISOString()
+        ? new Date(negativeSince.getTime() + wallet.blockAfterDays * DAY_MS).toISOString()
         : null,
     },
   }
@@ -54,7 +55,7 @@ export async function getWallet(riderId: string): Promise<WalletSnapshot> {
     account = await repo.findAccount(riderId)
   }
   if (!account) throw ApiError.notFound('Wallet not found')
-  return toSnapshot(account)
+  return await toSnapshot(account)
 }
 
 export async function listLedger(
@@ -154,7 +155,7 @@ export async function accrueFee(
       available: balance + creditLimit,
       status: account.status,
       negativeSince: null,
-      minOnlineAvailable: env.RIDER_MIN_ONLINE_AVAILABLE,
+      minOnlineAvailable: (await getWalletConfig()).minOnlineAvailable,
       dunning: { restrictAfterDays: 0, blockAfterDays: 0, restrictAt: null, blockAt: null },
     },
     input.fee,
@@ -432,8 +433,9 @@ export async function reconcile(): Promise<{ riderId: string; balance: number; l
 }
 
 export async function applyDunningStatus(): Promise<{ restricted: number; blocked: number }> {
-  const restrictBefore = new Date(Date.now() - env.DUNNING_RESTRICT_AFTER_DAYS * DAY_MS)
-  const blockBefore = new Date(Date.now() - env.DUNNING_BLOCK_AFTER_DAYS * DAY_MS)
+  const wallet = await getWalletConfig()
+  const restrictBefore = new Date(Date.now() - wallet.restrictAfterDays * DAY_MS)
+  const blockBefore = new Date(Date.now() - wallet.blockAfterDays * DAY_MS)
 
   const blocked = await sql<{ rider_id: string }[]>`
     UPDATE rider_accounts

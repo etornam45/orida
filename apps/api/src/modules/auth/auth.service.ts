@@ -68,17 +68,41 @@ function blockedError(): ApiError {
   return ApiError.forbidden('Your account is blocked. Contact Orida support.')
 }
 
+function isListedAdmin(phoneE164: string): boolean {
+  return env.ADMIN_PHONES.some((entry) => {
+    try {
+      return normalizePhone(entry) === phoneE164
+    } catch {
+      return entry === phoneE164
+    }
+  })
+}
+
+async function withListedAdminRole(tx: repo.Tx, user: repo.UserRow): Promise<repo.UserRow> {
+  if (user.role === 'admin' || !isListedAdmin(user.phoneE164)) return user
+  return repo.setUserRole(tx, user.id, 'admin')
+}
+
 export async function requestOtp(phoneInput: string, ip: string): Promise<RequestOtpResult> {
   const phone = requirePhone(phoneInput)
 
-  const recent = await repo.countRecentOtps(phone, new Date(Date.now() - OTP_REQUEST_WINDOW_MS))
+  const windowStart = new Date(Date.now() - OTP_REQUEST_WINDOW_MS)
+  const recent = await repo.countRecentOtps(phone, windowStart)
   if (recent >= OTP_REQUESTS_PER_WINDOW) {
-    throw new ApiError('OTP_RATE_LIMITED', 429, 'Too many codes requested. Try again later.')
+    const oldest = await repo.oldestRecentOtpAt(phone, windowStart)
+    const retryAfterMs = oldest
+      ? Math.max(0, oldest.getTime() + OTP_REQUEST_WINDOW_MS - Date.now())
+      : OTP_REQUEST_WINDOW_MS
+    throw new ApiError('OTP_RATE_LIMITED', 429, 'Too many codes requested.', {
+      retryAfterSeconds: Math.ceil(retryAfterMs / 1000),
+    })
   }
 
-  const ipLimit = checkRateLimit(`otp:ip:${ip}`, OTP_REQUESTS_PER_IP_PER_HOUR, 60 * 60 * 1000)
+  const ipLimit = await checkRateLimit(`otp:ip:${ip}`, OTP_REQUESTS_PER_IP_PER_HOUR, 60 * 60 * 1000)
   if (!ipLimit.allowed) {
-    throw new ApiError('OTP_RATE_LIMITED', 429, 'Too many codes requested. Try again later.')
+    throw new ApiError('OTP_RATE_LIMITED', 429, 'Too many codes requested.', {
+      retryAfterSeconds: Math.ceil(ipLimit.retryAfterMs / 1000),
+    })
   }
 
   const code = generateOtpCode()
@@ -126,7 +150,7 @@ export async function verifyOtpCode(input: VerifyOtpInput): Promise<VerifiedSess
     }
 
     await repo.consumeOtp(tx, otp.id)
-    const user = await repo.upsertUser(tx, phone)
+    const user = await withListedAdminRole(tx, await repo.upsertUser(tx, phone))
     if (user.isBlocked) return { kind: 'blocked' as const }
     const session = await createRefreshSession(tx, user.id, input.deviceId)
 
@@ -168,9 +192,10 @@ export async function refreshSession(refreshToken: string): Promise<VerifiedSess
 
     if (existing.expiresAt.getTime() <= Date.now()) return { kind: 'invalid' as const }
 
-    const user = await repo.findUserById(tx, existing.userId)
-    if (!user) return { kind: 'invalid' as const }
-    if (user.isBlocked) return { kind: 'blocked' as const }
+    const found = await repo.findUserById(tx, existing.userId)
+    if (!found) return { kind: 'invalid' as const }
+    if (found.isBlocked) return { kind: 'blocked' as const }
+    const user = await withListedAdminRole(tx, found)
 
     const session = await createRefreshSession(
       tx,

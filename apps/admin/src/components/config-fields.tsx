@@ -12,7 +12,15 @@ import {
 } from '@/components/ui/select'
 import { ghsToPesewas } from '@/lib/format'
 
-const MONEY_KEYS = new Set(['base', 'perKm', 'fee'])
+const MONEY_KEYS = new Set([
+  'base',
+  'perKm',
+  'fee',
+  'min',
+  'max',
+  'minOnlineAvailable',
+  'maxOnlineFee',
+])
 const NULLABLE_NUMBER_KEYS = new Set(['uptoM'])
 
 const LABELS: Record<string, string> = {
@@ -22,6 +30,25 @@ const LABELS: Record<string, string> = {
   maxFactor: 'Maximum factor',
   uptoM: 'Up to (metres)',
   fee: 'Fee (GHS)',
+  min: 'Minimum (GHS)',
+  max: 'Maximum (GHS)',
+  minOnlineAvailable: 'Minimum available to go online (GHS)',
+  maxOnlineFee: 'Maximum online fee (GHS)',
+  restrictAfterDays: 'Restrict after (days)',
+  blockAfterDays: 'Block after (days)',
+  reversalWeeklyCap: 'Fee reversals per week',
+  lat: 'Latitude',
+  lng: 'Longitude',
+  radiusM: 'Service radius (metres)',
+  quoteMinM: 'Shortest trip (metres)',
+  quoteMaxM: 'Longest trip (metres)',
+  ttlMs: 'Offer lifetime (ms)',
+  maxRounds: 'Negotiation rounds',
+  searchTtlMs: 'Search lifetime (ms)',
+  widenDelayMs: 'Widen search after (ms)',
+  maxActiveOrders: 'Active orders per customer',
+  savedPlacesMax: 'Saved places',
+  maxPackageWeightKg: 'Maximum package weight (kg)',
 }
 
 const HINTS: Record<string, string> = {

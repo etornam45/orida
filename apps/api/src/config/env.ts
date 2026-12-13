@@ -56,8 +56,7 @@ const envSchema = z.object({
   HUBTEL_MERCHANT_ACCOUNT: z.string().optional(),
   // Public URL Hubtel posts payment results to, e.g. https://api.example.com/v1/webhooks/hubtel
   HUBTEL_CALLBACK_URL: z.string().optional(),
-  GOOGLE_MAPS_API_KEY: z.string().optional(),
-  GOOGLE_GEO_DAILY_CAP: z.coerce.number().int().positive().default(1_000),
+  MAPBOX_ACCESS_TOKEN: z.string().optional(),
   EXPO_ACCESS_TOKEN: z.string().optional(),
   ADMIN_PHONES: z
     .string()

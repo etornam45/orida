@@ -9,7 +9,7 @@ export const ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   INVALID_OTP: 'Invalid verification code. Please check and try again.',
   OTP_EXPIRED: 'Verification code has expired. Please request a new one.',
   OTP_TOO_MANY_ATTEMPTS: 'Too many incorrect attempts. Please request a new code.',
-  OTP_RATE_LIMITED: 'Please wait a moment before requesting another code.',
+  OTP_RATE_LIMITED: 'You can request another code in 10 minutes.',
   REFRESH_TOKEN_INVALID: 'Your session has expired. Please sign in again.',
   REFRESH_TOKEN_REUSED: 'Session expired due to security check. Please sign in again.',
   ORDER_NOT_FOUND: 'Order not found.',

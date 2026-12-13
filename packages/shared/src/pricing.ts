@@ -1,4 +1,5 @@
 import { DEFAULT_PRICING, type PricingConfig } from './constants'
+import { ERROR_MESSAGES } from './error-messages'
 import { roundToHalfCedi } from './money'
 
 export class PricingError extends Error {
@@ -43,4 +44,23 @@ export function calculatePriceBand(
   const suggested = Math.max(min, Math.min(max, roundToHalfCedi(Math.round((min + max) / 2))))
 
   return { min, max, suggested, currency: 'GHS', config }
+}
+
+/** Client-side copy before createOrder / quoteTrip; API codes still map via errorText. */
+export function proposedPriceError(
+  proposed: number | null | undefined,
+  band: { min: number; max: number } | null | undefined,
+  hasTrip: boolean,
+): string | null {
+  if (!hasTrip) return 'Choose a pickup and drop-off to continue.'
+  if (!band) return 'Get a price quote before placing the order.'
+  if (
+    proposed == null ||
+    !Number.isSafeInteger(proposed) ||
+    proposed < band.min ||
+    proposed > band.max
+  ) {
+    return ERROR_MESSAGES.ORDER_PRICE_OUT_OF_RANGE
+  }
+  return null
 }
