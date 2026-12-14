@@ -100,9 +100,8 @@ export function Sheet({
   const chrome = HANDLE_AREA + headerHeight + footerHeight + bottomPad
   const snaps = {
     peek: chrome,
-    // Half stays at least as tall as the header and footer, so the action is never clipped.
     half: Math.max(Math.round(windowHeight * 0.45), chrome),
-    raised: Math.max(Math.round(windowHeight * 0.62), chrome),
+    raised: Math.max(Math.round(windowHeight * 0.53), chrome),
     full: Math.round(windowHeight * 0.8),
   }
   const snapsRef = useRef(snaps)
