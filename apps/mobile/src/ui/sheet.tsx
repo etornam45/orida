@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import {
   Animated,
+  Keyboard,
   PanResponder,
+  Platform,
   ScrollView,
   type ScrollViewInstance,
   useWindowDimensions,
@@ -180,7 +182,44 @@ export function Sheet({
       duration: SNAP_MS + 80,
       useNativeDriver: false,
     }).start()
-  }, [header, height, snap, snapToken])
+    // Do not depend on `header`: send (and others) pass a new element every render,
+    // which would keep re-snapping and block the user from dragging smaller.
+  }, [height, snap, snapToken])
+
+  // Grow to full while the keyboard is up so fields on the price sheet stay reachable,
+  // then return to the snap the user had before.
+  const beforeKeyboard = useRef<number | null>(null)
+  const snapping = header != null
+  useEffect(() => {
+    if (!snapping) return
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
+    const show = Keyboard.addListener(showEvent, () => {
+      height.stopAnimation((value) => {
+        beforeKeyboard.current = value
+      })
+      Animated.timing(height, {
+        toValue: snapsRef.current.full,
+        duration: SNAP_MS + 80,
+        useNativeDriver: false,
+      }).start()
+    })
+    const hide = Keyboard.addListener(hideEvent, () => {
+      const restore = beforeKeyboard.current
+      beforeKeyboard.current = null
+      if (restore == null) return
+      const s = snapsRef.current
+      Animated.timing(height, {
+        toValue: nearest(restore, [s.peek, s.half, s.raised, s.full]),
+        duration: SNAP_MS + 80,
+        useNativeDriver: false,
+      }).start()
+    })
+    return () => {
+      show.remove()
+      hide.remove()
+    }
+  }, [snapping, height])
 
   useEffect(() => {
     // Not native-driven: this view also animates `height` on the JS thread, and

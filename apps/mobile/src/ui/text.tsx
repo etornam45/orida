@@ -15,7 +15,11 @@ export function Text({
   return (
     <NativeText
       {...props}
-      style={[type[variant], { color: colors[tone], textAlign: align }, style]}
+      style={[
+        type[variant],
+        { color: tone === 'primary' ? colors.primaryDark : colors[tone], textAlign: align },
+        style,
+      ]}
     />
   )
 }

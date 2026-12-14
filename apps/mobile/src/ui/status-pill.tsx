@@ -6,8 +6,8 @@ import { colors } from './theme'
 type Tone = 'active' | 'done' | 'ended'
 
 const FACE: Record<Tone, { background: string; color: string }> = {
-  active: { background: colors.primarySoft, color: colors.primary },
-  done: { background: colors.primary, color: colors.white },
+  active: { background: colors.primarySoft, color: colors.primaryDark },
+  done: { background: colors.primaryDark, color: colors.white },
   ended: { background: colors.hairline, color: colors.muted },
 }
 

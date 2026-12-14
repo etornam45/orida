@@ -73,9 +73,9 @@
 :root {
   --paper: #f6f5f2;
   --ink: #141414;
-  --brand: #0077a8;
-  --brand-dark: #005f86;
-  --brand-soft: #e3f1f7;
+  --brand: #34b36b;
+  --brand-dark: #005c29;
+  --brand-soft: #e3f5ea;
 
   --background: var(--paper);
   --foreground: var(--ink);

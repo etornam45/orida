@@ -31,7 +31,7 @@ export function ListRow({
         alignItems: 'center',
         gap: space[16],
         paddingHorizontal: selected ? space[16] : 0,
-        backgroundColor: selected ? colors.primary : colors.paper,
+        backgroundColor: selected ? colors.primaryDark : colors.paper,
         borderBottomWidth: borderWidth,
         borderBottomColor: colors.hairline,
       }}

@@ -18,14 +18,14 @@ export function CallButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() => void Linking.openURL(`tel:${phone}`)}
-      style={({ pressed }) => ({
+      style={{
         width: size,
         height: size,
         borderRadius: size / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: pressed ? colors.primaryDark : colors.primary,
-      })}
+        backgroundColor: colors.primaryDark,
+      }}
     >
       <Icon name="phone" color={colors.white} size={size * 0.46} />
     </Pressable>

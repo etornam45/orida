@@ -87,9 +87,9 @@ function face(
   const danger = tone === 'danger'
   return {
     ...base,
-    backgroundColor: danger ? colors.danger : pressed ? colors.primaryDark : colors.primary,
+    backgroundColor: danger ? colors.danger : colors.primaryDark,
     borderWidth,
-    borderColor: danger ? colors.danger : pressed ? colors.primaryDark : colors.primary,
+    borderColor: danger ? colors.danger : colors.primaryDark,
   }
 }
 
