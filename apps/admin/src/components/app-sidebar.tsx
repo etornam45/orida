@@ -35,9 +35,13 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader className="px-3 pt-6 pb-4">
         <div className="flex h-8 items-center gap-2 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-title text-primary-foreground">
-            O
-          </span>
+          <img
+            src="/favicon.png"
+            alt=""
+            className="size-8 shrink-0 rounded-md"
+            width={32}
+            height={32}
+          />
           <span className="text-title group-data-[collapsible=icon]:hidden">
             Orida <span className="text-brand">Admin</span>
           </span>

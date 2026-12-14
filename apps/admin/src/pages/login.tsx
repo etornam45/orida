@@ -46,9 +46,13 @@ export function LoginPage() {
       <Card className="w-full max-w-sm">
         <form onSubmit={submit} className="contents">
           <CardHeader className="gap-3">
-            <span className="flex size-10 items-center justify-center rounded-md bg-primary text-title text-primary-foreground">
-              O
-            </span>
+            <img
+              src="/favicon.png"
+              alt=""
+              className="size-10 rounded-md"
+              width={40}
+              height={40}
+            />
             <CardTitle className="text-display">
               Orida <span className="text-brand">Admin</span>
             </CardTitle>

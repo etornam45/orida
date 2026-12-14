@@ -5,7 +5,12 @@ import { isUuid } from '../../lib/ids'
 import { presignGet } from '../../lib/s3'
 import { newId } from '../../lib/tokens'
 import { auth } from '../../plugins/auth'
+import * as authService from '../auth/auth.service'
 import * as ordersService from '../orders/orders.service'
+
+const otpExpiryBody = t.Object({
+  expiresInMinutes: t.Numeric({ minimum: 1, maximum: 43200 }),
+})
 
 const idParams = t.Object({ id: t.String({ maxLength: 64 }) })
 const pageQuery = t.Object({
@@ -279,6 +284,55 @@ export const adminRoutes = new Elysia({ prefix: '/admin', detail: { tags: ['Admi
       }),
     },
   )
+  .post(
+    '/users',
+    async ({ body, set }) => {
+      let phone: string
+      try {
+        phone = normalizePhone(body.phone)
+      } catch (error) {
+        if (error instanceof PhoneError) throw ApiError.validation(error.message)
+        throw error
+      }
+
+      const fullName = body.fullName?.trim()
+      if (fullName !== undefined && fullName.length < 2) {
+        throw ApiError.validation('Name must be at least 2 characters')
+      }
+
+      const [existing] = await sql<{ id: string }[]>`
+        SELECT id FROM users WHERE phone_e164 = ${phone} LIMIT 1
+      `
+      if (existing) throw ApiError.validation('A user with this phone already exists')
+
+      const id = newId()
+      const role = body.role ?? 'customer'
+      await sql`
+        INSERT INTO users (id, phone_e164, full_name, role, signup_channel)
+        VALUES (
+          ${id},
+          ${phone},
+          ${fullName ?? null},
+          ${role}::user_role,
+          'admin'
+        )
+      `
+
+      const otp = await authService.issueAdminOtp(phone, body.expiresInMinutes)
+      set.status = 201
+      return { id, code: otp.code, expiresAt: otp.expiresAt }
+    },
+    {
+      ...adminOnly(),
+      detail: { summary: 'Create a user and issue a login OTP' },
+      body: t.Object({
+        phone: t.String({ minLength: 7, maxLength: 20 }),
+        fullName: t.Optional(t.String({ maxLength: 120 })),
+        role: t.Optional(t.Union([t.Literal('customer'), t.Literal('admin')])),
+        expiresInMinutes: t.Numeric({ minimum: 1, maximum: 43200 }),
+      }),
+    },
+  )
   .get(
     '/users',
     async ({ query }) => {
@@ -433,6 +487,45 @@ export const adminRoutes = new Elysia({ prefix: '/admin', detail: { tags: ['Admi
       ...adminOnly(),
       detail: { summary: 'Unblock a user account' },
       params: idParams,
+    },
+  )
+  .post(
+    '/users/:id/otp',
+    async ({ params, body }) => {
+      if (!isUuid(params.id)) throw ApiError.notFound('User not found')
+      const [user] = await sql<{ phone_e164: string; is_blocked: boolean }[]>`
+        SELECT phone_e164, is_blocked FROM users WHERE id = ${params.id}
+      `
+      if (!user) throw ApiError.notFound('User not found')
+      if (user.is_blocked) throw ApiError.forbidden('This account is blocked')
+
+      const otp = await authService.issueAdminOtp(user.phone_e164, body.expiresInMinutes)
+      return { id: params.id, code: otp.code, expiresAt: otp.expiresAt }
+    },
+    {
+      ...adminOnly(),
+      detail: { summary: 'Issue a login OTP for an existing user' },
+      params: idParams,
+      body: otpExpiryBody,
+    },
+  )
+  .post(
+    '/users/:id/otp/sms',
+    async ({ params, body }) => {
+      if (!isUuid(params.id)) throw ApiError.notFound('User not found')
+      const [user] = await sql<{ phone_e164: string; is_blocked: boolean }[]>`
+        SELECT phone_e164, is_blocked FROM users WHERE id = ${params.id}
+      `
+      if (!user) throw ApiError.notFound('User not found')
+      if (user.is_blocked) throw ApiError.forbidden('This account is blocked')
+
+      return authService.sendAdminOtpSms(user.phone_e164, body.code)
+    },
+    {
+      ...adminOnly(),
+      detail: { summary: 'Send an already-issued login OTP by SMS' },
+      params: idParams,
+      body: t.Object({ code: t.String({ minLength: 6, maxLength: 6 }) }),
     },
   )
   .post(

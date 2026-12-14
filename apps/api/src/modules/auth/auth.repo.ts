@@ -30,6 +30,16 @@ export async function insertOtp(values: typeof otpCodes.$inferInsert): Promise<v
   await db.insert(otpCodes).values(values)
 }
 
+export async function findLatestOtp(phoneE164: string) {
+  const [row] = await db
+    .select()
+    .from(otpCodes)
+    .where(and(eq(otpCodes.phoneE164, phoneE164), isNull(otpCodes.consumedAt)))
+    .orderBy(desc(otpCodes.createdAt))
+    .limit(1)
+  return row
+}
+
 export async function findLatestOtpForUpdate(tx: Tx, phoneE164: string) {
   const [row] = await tx
     .select()

@@ -244,19 +244,26 @@ export default function SendHome() {
     if (pinPlace) assign('pickup', pinPlace)
   }
 
-  async function choosePoint(target: TripTarget, point: MapPoint, fallbackText: string) {
-    setError(null)
-    try {
-      const text = (await reversePlace(point.lat, point.lng)) ?? fallbackText
-      assign(target, { lat: point.lat, lng: point.lng, text, accuracy: 'exact' })
-    } catch (cause) {
-      setError(errorText(cause))
-    }
-  }
-
   async function chooseCurrent() {
+    setError(null)
     const point = (await currentPoint().catch(() => null)) ?? center
-    await choosePoint('pickup', point, 'Current location')
+    // Assign immediately so a slow GPS or reverse lookup never looks like a dead tap.
+    // Home / Work / recents already do this; reverse only refines the label.
+    assign('pickup', {
+      lat: point.lat,
+      lng: point.lng,
+      text: 'Current location',
+      accuracy: 'exact',
+    })
+    setCenter(point)
+    try {
+      const text = await reversePlace(point.lat, point.lng)
+      if (text) {
+        setPickup({ lat: point.lat, lng: point.lng, text, accuracy: 'exact' })
+      }
+    } catch {
+      // Keep the fallback label.
+    }
   }
 
   function chooseRecent(target: TripTarget, place: RecentPlace) {

@@ -74,9 +74,27 @@ export async function syncLocationSharing(active: boolean): Promise<void> {
   }
 }
 
+const LOCATION_WAIT_MS = 8_000
+
 export async function currentPoint(): Promise<{ lat: number; lng: number } | null> {
   const permission = await Location.requestForegroundPermissionsAsync()
   if (permission.status !== 'granted') return null
-  const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
-  return { lat: position.coords.latitude, lng: position.coords.longitude }
+
+  // Prefer a cached fix so the send sheet does not sit idle waiting on GPS.
+  const last = await Location.getLastKnownPositionAsync().catch(() => null)
+  if (last) {
+    return { lat: last.coords.latitude, lng: last.coords.longitude }
+  }
+
+  try {
+    const position = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('location-timeout')), LOCATION_WAIT_MS)
+      }),
+    ])
+    return { lat: position.coords.latitude, lng: position.coords.longitude }
+  } catch {
+    return null
+  }
 }

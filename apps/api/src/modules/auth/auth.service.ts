@@ -126,6 +126,77 @@ export async function requestOtp(phoneInput: string, ip: string): Promise<Reques
   return { sent: true, expiresAt: expiresAt.toISOString() }
 }
 
+const ADMIN_OTP_MIN_MINUTES = 1
+const ADMIN_OTP_MAX_MINUTES = 30 * 24 * 60
+
+function requireExpiryMinutes(expiresInMinutes: number): number {
+  if (
+    !Number.isFinite(expiresInMinutes) ||
+    !Number.isInteger(expiresInMinutes) ||
+    expiresInMinutes < ADMIN_OTP_MIN_MINUTES ||
+    expiresInMinutes > ADMIN_OTP_MAX_MINUTES
+  ) {
+    throw ApiError.validation('Expiry must be between 1 and 43200 minutes')
+  }
+  return expiresInMinutes
+}
+
+function otpExpiryPhrase(expiresAt: Date): string {
+  const minutes = Math.max(1, Math.round((expiresAt.getTime() - Date.now()) / 60_000))
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`
+  const hours = Math.round(minutes / 60)
+  if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'}`
+  const days = Math.round(hours / 24)
+  return `${days} day${days === 1 ? '' : 's'}`
+}
+
+/** Admin-issued login code: custom expiry, no rate limit, no SMS. */
+export async function issueAdminOtp(
+  phoneInput: string,
+  expiresInMinutes: number,
+): Promise<{ code: string; expiresAt: string }> {
+  const phone = requirePhone(phoneInput)
+  const minutes = requireExpiryMinutes(expiresInMinutes)
+  const code = generateOtpCode()
+  const codeHash = await hashOtp(code)
+  const id = newId()
+  const expiresAt = new Date(Date.now() + minutes * 60_000)
+
+  await repo.insertOtp({ id, phoneE164: phone, codeHash, expiresAt })
+
+  return { code, expiresAt: expiresAt.toISOString() }
+}
+
+/** Texts an already-issued admin OTP. Does not mint a new code. */
+export async function sendAdminOtpSms(
+  phoneInput: string,
+  code: string,
+): Promise<{ sent: true; expiresAt: string }> {
+  const phone = requirePhone(phoneInput)
+  const otp = await repo.findLatestOtp(phone)
+  if (!otp || otp.expiresAt.getTime() <= Date.now()) {
+    throw new ApiError('OTP_EXPIRED', 401, 'This code has expired. Generate a new one.')
+  }
+
+  const valid = await verifyOtp(code, otp.codeHash)
+  if (!valid) {
+    throw new ApiError('INVALID_OTP', 401, 'Incorrect code')
+  }
+
+  await enqueue(
+    sql,
+    'notify.sms',
+    {
+      to: phone,
+      kind: 'otp',
+      message: `Your Orida code is ${code}. It expires in ${otpExpiryPhrase(otp.expiresAt)}.`,
+    },
+    { key: `otp-sms:${otp.id}`, priority: 10, maxAttempts: 3 },
+  )
+
+  return { sent: true, expiresAt: otp.expiresAt.toISOString() }
+}
+
 export interface VerifiedSession {
   user: repo.UserRow
   refreshToken: string

@@ -96,10 +96,11 @@ describe('admin endpoints', () => {
     const again = await apiRequest(`/v1/admin/riders/${rider.user.id}`, { token: admin.token })
     expect(again.body.documents[0].verified).toBe(true)
 
-    const missing = await apiRequest(
-      `/v1/admin/riders/${rider.user.id}/documents/not-a-document`,
-      { method: 'POST', token: admin.token, body: { verified: true } },
-    )
+    const missing = await apiRequest(`/v1/admin/riders/${rider.user.id}/documents/not-a-document`, {
+      method: 'POST',
+      token: admin.token,
+      body: { verified: true },
+    })
     expect(missing.status).toBe(404)
   })
 
@@ -312,5 +313,119 @@ describe('admin users', () => {
     expect(unblocked.status).toBe(200)
     expect(unblocked.body.is_blocked).toBe(false)
     expect((await signIn()).status).toBe(200)
+  })
+
+  it('creates a user with a custom OTP that verifies without sending SMS', async () => {
+    const beforeSms = await sql<{ id: number }[]>`
+      SELECT id FROM jobs WHERE task = 'notify.sms'
+    `
+
+    const created = await apiRequest('/v1/admin/users', {
+      method: 'POST',
+      token: admin.token,
+      body: {
+        phone: '0249988776',
+        fullName: 'Admin Created',
+        role: 'customer',
+        expiresInMinutes: 120,
+      },
+    })
+    expect(created.status).toBe(201)
+    expect(created.body.code).toMatch(/^\d{6}$/)
+    expect(created.body.id).toBeTruthy()
+
+    const afterCreate = await sql<{ id: number }[]>`
+      SELECT id FROM jobs WHERE task = 'notify.sms'
+    `
+    expect(afterCreate.length).toBe(beforeSms.length)
+
+    const remainingMs = new Date(created.body.expiresAt).getTime() - Date.now()
+    expect(remainingMs).toBeGreaterThan(100 * 60 * 1000)
+    expect(remainingMs).toBeLessThan(121 * 60 * 1000)
+
+    const verified = await apiRequest('/v1/auth/otp/verify', {
+      method: 'POST',
+      body: {
+        phone: '0249988776',
+        code: created.body.code,
+        deviceId: 'admin-created-device',
+      },
+    })
+    expect(verified.status).toBe(200)
+    expect(verified.body.user.id).toBe(created.body.id)
+    expect(verified.body.user.fullName).toBe('Admin Created')
+    expect(verified.body.user.signupChannel).toBe('admin')
+
+    const duplicate = await apiRequest('/v1/admin/users', {
+      method: 'POST',
+      token: admin.token,
+      body: { phone: '0249988776', expiresInMinutes: 5 },
+    })
+    expect(duplicate.status).toBe(422)
+  })
+
+  it('issues an OTP for an existing user, texts it, and refuses blocked accounts', async () => {
+    const customer = await loginAs()
+
+    const issued = await apiRequest(`/v1/admin/users/${customer.user.id}/otp`, {
+      method: 'POST',
+      token: admin.token,
+      body: { expiresInMinutes: 30 },
+    })
+    expect(issued.status).toBe(200)
+    expect(issued.body).toMatchObject({ id: customer.user.id })
+    expect(issued.body.code).toMatch(/^\d{6}$/)
+
+    const sms = await apiRequest(`/v1/admin/users/${customer.user.id}/otp/sms`, {
+      method: 'POST',
+      token: admin.token,
+      body: { code: issued.body.code },
+    })
+    expect(sms.status).toBe(200)
+    expect(sms.body.sent).toBe(true)
+
+    const [job] = await sql<{ payload: { message?: string; to?: string } }[]>`
+      SELECT payload FROM jobs WHERE task = 'notify.sms' ORDER BY id DESC LIMIT 1
+    `
+    expect(job?.payload.to).toBe(customer.phone)
+    expect(job?.payload.message).toContain(issued.body.code)
+    expect(job?.payload.message).toMatch(/expires in \d+ minutes?/)
+
+    const wrong = await apiRequest(`/v1/admin/users/${customer.user.id}/otp/sms`, {
+      method: 'POST',
+      token: admin.token,
+      body: { code: '000000' },
+    })
+    expect(wrong.status).toBe(401)
+
+    const verified = await apiRequest('/v1/auth/otp/verify', {
+      method: 'POST',
+      body: {
+        phone: customer.phone,
+        code: issued.body.code,
+        deviceId: 'admin-otp-device',
+      },
+    })
+    expect(verified.status).toBe(200)
+
+    await apiRequest(`/v1/admin/users/${customer.user.id}/block`, {
+      method: 'POST',
+      token: admin.token,
+      body: { reason: 'Testing OTP block' },
+    })
+
+    const blockedOtp = await apiRequest(`/v1/admin/users/${customer.user.id}/otp`, {
+      method: 'POST',
+      token: admin.token,
+      body: { expiresInMinutes: 5 },
+    })
+    expect(blockedOtp.status).toBe(403)
+
+    const blockedSms = await apiRequest(`/v1/admin/users/${customer.user.id}/otp/sms`, {
+      method: 'POST',
+      token: admin.token,
+      body: { code: issued.body.code },
+    })
+    expect(blockedSms.status).toBe(403)
   })
 })
