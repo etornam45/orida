@@ -17,7 +17,7 @@ const docType = t.Union([
   t.Literal('selfie'),
 ])
 
-export const riderRoutes = new Elysia({ prefix: '/rider' })
+export const riderRoutes = new Elysia({ prefix: '/rider', detail: { tags: ['Rider'] } })
   .use(auth)
   .post(
     '/apply',
@@ -27,6 +27,7 @@ export const riderRoutes = new Elysia({ prefix: '/rider' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Apply to become a rider' },
       body: t.Object({
         fullName: t.String({ minLength: 2, maxLength: 120 }),
         vehicle: t.Object({
@@ -38,7 +39,10 @@ export const riderRoutes = new Elysia({ prefix: '/rider' })
       }),
     },
   )
-  .get('/me', ({ user }) => service.me(user.id), { auth: memberRoles })
+  .get('/me', ({ user }) => service.me(user.id), {
+    auth: memberRoles,
+    detail: { summary: 'Get the current rider profile' },
+  })
   .post(
     '/documents',
     async ({ user, body }) => {
@@ -47,6 +51,7 @@ export const riderRoutes = new Elysia({ prefix: '/rider' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Upload a rider document reference' },
       body: t.Object({
         type: docType,
         storageKey: t.String({ minLength: 1, maxLength: 500 }),
@@ -54,7 +59,10 @@ export const riderRoutes = new Elysia({ prefix: '/rider' })
       }),
     },
   )
-  .get('/documents', ({ user }) => service.listDocuments(user.id), { auth: memberRoles })
+  .get('/documents', ({ user }) => service.listDocuments(user.id), {
+    auth: memberRoles,
+    detail: { summary: 'List rider documents' },
+  })
   .put(
     '/presence',
     async ({ user, body }) => {
@@ -63,6 +71,7 @@ export const riderRoutes = new Elysia({ prefix: '/rider' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Update rider online presence and location' },
       body: t.Object({
         online: t.Boolean(),
         lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
@@ -78,6 +87,7 @@ export const riderRoutes = new Elysia({ prefix: '/rider' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'List nearby delivery requests' },
       query: t.Object({
         lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
         lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),
@@ -86,4 +96,7 @@ export const riderRoutes = new Elysia({ prefix: '/rider' })
       }),
     },
   )
-  .get('/earnings', ({ user }) => service.earnings(user.id), { auth: memberRoles })
+  .get('/earnings', ({ user }) => service.earnings(user.id), {
+    auth: memberRoles,
+    detail: { summary: 'Get rider earnings summary' },
+  })

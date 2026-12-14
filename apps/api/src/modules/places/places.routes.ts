@@ -8,7 +8,7 @@ async function limit(key: string, max: number, windowMs: number): Promise<void> 
   if (!(await checkRateLimit(key, max, windowMs)).allowed) throw ApiError.rateLimited()
 }
 
-export const placeRoutes = new Elysia({ prefix: '/places' })
+export const placeRoutes = new Elysia({ prefix: '/places', detail: { tags: ['Places'] } })
   .use(auth)
   .get(
     '/search',
@@ -18,6 +18,7 @@ export const placeRoutes = new Elysia({ prefix: '/places' })
     },
     {
       auth: true,
+      detail: { summary: 'Search catalog places by text' },
       query: t.Object({
         q: t.String({ minLength: 1, maxLength: 80 }),
         lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
@@ -34,6 +35,7 @@ export const placeRoutes = new Elysia({ prefix: '/places' })
     },
     {
       auth: true,
+      detail: { summary: 'Geocode an address via Mapbox' },
       query: t.Object({
         q: t.String({ minLength: 1, maxLength: 80 }),
         lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
@@ -50,6 +52,7 @@ export const placeRoutes = new Elysia({ prefix: '/places' })
     },
     {
       auth: true,
+      detail: { summary: 'List places near a coordinate' },
       query: t.Object({
         lat: t.Numeric({ minimum: -90, maximum: 90 }),
         lng: t.Numeric({ minimum: -180, maximum: 180 }),
@@ -66,6 +69,7 @@ export const placeRoutes = new Elysia({ prefix: '/places' })
     },
     {
       auth: true,
+      detail: { summary: 'Reverse-geocode a coordinate to a place' },
       query: t.Object({
         lat: t.Numeric({ minimum: -90, maximum: 90 }),
         lng: t.Numeric({ minimum: -180, maximum: 180 }),
@@ -81,6 +85,7 @@ export const placeRoutes = new Elysia({ prefix: '/places' })
     },
     {
       auth: true,
+      detail: { summary: 'Get a place by id' },
       params: t.Object({ id: t.String({ maxLength: 64 }) }),
     },
   )

@@ -12,20 +12,23 @@ const point = t.Object({
   source: t.Optional(t.Literal('mapbox')),
 })
 
-export const quoteRoutes = new Elysia({ prefix: '/quotes' }).use(auth).post(
-  '/',
-  async ({ user, body }) => {
-    if (!(await checkRateLimit(`quotes:${user.id}`, 60, 60_000)).allowed) {
-      throw ApiError.rateLimited()
-    }
-    return service.createQuote(body)
-  },
-  {
-    auth: true,
-    body: t.Object({
-      pickup: point,
-      dropoff: point,
-      packageSize: t.Union([t.Literal('small'), t.Literal('medium'), t.Literal('large')]),
-    }),
-  },
-)
+export const quoteRoutes = new Elysia({ prefix: '/quotes', detail: { tags: ['Quotes'] } })
+  .use(auth)
+  .post(
+    '/',
+    async ({ user, body }) => {
+      if (!(await checkRateLimit(`quotes:${user.id}`, 60, 60_000)).allowed) {
+        throw ApiError.rateLimited()
+      }
+      return service.createQuote(body)
+    },
+    {
+      auth: true,
+      detail: { summary: 'Create a delivery price quote' },
+      body: t.Object({
+        pickup: point,
+        dropoff: point,
+        packageSize: t.Union([t.Literal('small'), t.Literal('medium'), t.Literal('large')]),
+      }),
+    },
+  )

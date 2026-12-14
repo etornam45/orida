@@ -10,9 +10,15 @@ async function limit(key: string, max: number, windowMs: number): Promise<void> 
 
 const landmark = t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()]))
 
-export const savedPlaceRoutes = new Elysia({ prefix: '/me/saved-places' })
+export const savedPlaceRoutes = new Elysia({
+  prefix: '/me/saved-places',
+  detail: { tags: ['Saved places'] },
+})
   .use(auth)
-  .get('/', ({ user }) => service.listSavedPlaces(user.id), { auth: true })
+  .get('/', ({ user }) => service.listSavedPlaces(user.id), {
+    auth: true,
+    detail: { summary: 'List saved places' },
+  })
   .post(
     '/',
     async ({ user, body, set }) => {
@@ -22,6 +28,7 @@ export const savedPlaceRoutes = new Elysia({ prefix: '/me/saved-places' })
     },
     {
       auth: true,
+      detail: { summary: 'Create a saved place' },
       body: t.Object({
         label: t.String({ minLength: 1, maxLength: 40 }),
         placeId: t.Optional(t.String({ minLength: 36, maxLength: 36 })),
@@ -41,7 +48,11 @@ export const savedPlaceRoutes = new Elysia({ prefix: '/me/saved-places' })
       set.status = 204
       return null
     },
-    { auth: true, params: t.Object({ id: t.String({ maxLength: 36 }) }) },
+    {
+      auth: true,
+      detail: { summary: 'Mark a saved place as recently used' },
+      params: t.Object({ id: t.String({ maxLength: 36 }) }),
+    },
   )
   .patch(
     '/:id',
@@ -51,6 +62,7 @@ export const savedPlaceRoutes = new Elysia({ prefix: '/me/saved-places' })
     },
     {
       auth: true,
+      detail: { summary: 'Update a saved place' },
       params: t.Object({ id: t.String({ maxLength: 36 }) }),
       body: t.Object({
         label: t.Optional(t.String({ minLength: 1, maxLength: 40 })),
@@ -69,5 +81,9 @@ export const savedPlaceRoutes = new Elysia({ prefix: '/me/saved-places' })
       set.status = 204
       return null
     },
-    { auth: true, params: t.Object({ id: t.String({ maxLength: 36 }) }) },
+    {
+      auth: true,
+      detail: { summary: 'Delete a saved place' },
+      params: t.Object({ id: t.String({ maxLength: 36 }) }),
+    },
   )

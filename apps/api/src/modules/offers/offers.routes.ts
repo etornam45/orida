@@ -15,7 +15,7 @@ const params = t.Object({
 
 const orderParams = t.Object({ id: t.String({ maxLength: 36 }) })
 
-export const offerRoutes = new Elysia({ prefix: '/orders' })
+export const offerRoutes = new Elysia({ prefix: '/orders', detail: { tags: ['Offers'] } })
   .use(auth)
   .post(
     '/:id/offers',
@@ -26,6 +26,7 @@ export const offerRoutes = new Elysia({ prefix: '/orders' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Submit an offer on an order' },
       params: orderParams,
       body: t.Object({
         price: t.Numeric({ minimum: 1, maximum: 1_000_000 }),
@@ -35,6 +36,7 @@ export const offerRoutes = new Elysia({ prefix: '/orders' })
   )
   .get('/:id/offers', ({ user, params: routeParams }) => service.listOffers(user, routeParams.id), {
     auth: true,
+    detail: { summary: 'List offers for an order' },
     params: orderParams,
   })
   .post(
@@ -43,7 +45,7 @@ export const offerRoutes = new Elysia({ prefix: '/orders' })
       await limit(`offers:accept:${user.id}`, 60, 60_000)
       return service.acceptOffer(user, routeParams.id, routeParams.offerId)
     },
-    { auth: true, params },
+    { auth: true, detail: { summary: 'Accept an offer' }, params },
   )
   .post(
     '/:id/offers/:offerId/reject',
@@ -51,7 +53,7 @@ export const offerRoutes = new Elysia({ prefix: '/orders' })
       await limit(`offers:reject:${user.id}`, 60, 60_000)
       return service.rejectOffer(user, routeParams.id, routeParams.offerId)
     },
-    { auth: true, params },
+    { auth: true, detail: { summary: 'Reject an offer' }, params },
   )
   .post(
     '/:id/offers/:offerId/counter',
@@ -62,6 +64,7 @@ export const offerRoutes = new Elysia({ prefix: '/orders' })
     },
     {
       auth: true,
+      detail: { summary: 'Counter an offer with a new price' },
       params,
       body: t.Object({
         price: t.Numeric({ minimum: 1, maximum: 1_000_000 }),
@@ -75,5 +78,5 @@ export const offerRoutes = new Elysia({ prefix: '/orders' })
       await limit(`offers:withdraw:${user.id}`, 60, 60_000)
       return service.withdrawOffer(user, routeParams.id, routeParams.offerId)
     },
-    { auth: true, params },
+    { auth: true, detail: { summary: 'Withdraw an offer' }, params },
   )

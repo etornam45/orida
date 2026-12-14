@@ -27,9 +27,15 @@ const adminParams = t.Object({ id: t.String({ maxLength: 36 }) })
 
 const adjustType = t.Union([t.Literal('bonus'), t.Literal('penalty'), t.Literal('adjustment')])
 
-export const walletRoutes = new Elysia({ prefix: '/rider/wallet' })
+export const walletRoutes = new Elysia({
+  prefix: '/rider/wallet',
+  detail: { tags: ['Wallet'] },
+})
   .use(auth)
-  .get('/', ({ user }) => service.getWallet(user.id), { auth: memberRoles })
+  .get('/', ({ user }) => service.getWallet(user.id), {
+    auth: memberRoles,
+    detail: { summary: 'Get the rider wallet balance' },
+  })
   .get(
     '/ledger',
     async ({ user, query }) => {
@@ -44,6 +50,7 @@ export const walletRoutes = new Elysia({ prefix: '/rider/wallet' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'List wallet ledger entries' },
       query: t.Object({
         beforeId: t.Optional(t.Numeric({ minimum: 1 })),
         limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50 })),
@@ -66,6 +73,7 @@ export const walletRoutes = new Elysia({ prefix: '/rider/wallet' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Start a MoMo wallet top-up' },
       body: t.Object({
         amount: t.Numeric({ minimum: 1, maximum: 1_000_000 }),
         network,
@@ -79,10 +87,17 @@ export const walletRoutes = new Elysia({ prefix: '/rider/wallet' })
       requireUuid(params.id)
       return paymentsService.getTopup(user.id, params.id)
     },
-    { auth: memberRoles, params: t.Object({ id: t.String({ maxLength: 36 }) }) },
+    {
+      auth: memberRoles,
+      detail: { summary: 'Get a top-up status by id' },
+      params: t.Object({ id: t.String({ maxLength: 36 }) }),
+    },
   )
 
-export const adminWalletRoutes = new Elysia({ prefix: '/admin/riders' })
+export const adminWalletRoutes = new Elysia({
+  prefix: '/admin/riders',
+  detail: { tags: ['Admin'] },
+})
   .use(auth)
   .get(
     '/:id/wallet',
@@ -90,7 +105,11 @@ export const adminWalletRoutes = new Elysia({ prefix: '/admin/riders' })
       if (!isUuid(params.id)) throw new ApiError('NOT_FOUND', 404, 'Rider not found')
       return service.getWallet(params.id)
     },
-    { auth: ['admin'], params: adminParams },
+    {
+      auth: ['admin'],
+      detail: { summary: 'Get a rider wallet as admin' },
+      params: adminParams,
+    },
   )
   .post(
     '/:id/wallet/cash-topup',
@@ -109,6 +128,7 @@ export const adminWalletRoutes = new Elysia({ prefix: '/admin/riders' })
     },
     {
       auth: ['admin'],
+      detail: { summary: 'Record a cash top-up for a rider' },
       params: adminParams,
       body: t.Object({
         amount: t.Numeric({ minimum: 1, maximum: 1_000_000 }),
@@ -143,6 +163,7 @@ export const adminWalletRoutes = new Elysia({ prefix: '/admin/riders' })
     },
     {
       auth: ['admin'],
+      detail: { summary: 'Adjust a rider wallet balance' },
       params: adminParams,
       body: t.Object({
         type: adjustType,
@@ -164,12 +185,16 @@ export const adminWalletRoutes = new Elysia({ prefix: '/admin/riders' })
     },
     {
       auth: ['admin'],
+      detail: { summary: 'Set a rider credit limit' },
       params: adminParams,
       body: t.Object({ creditLimit: t.Numeric({ minimum: 0, maximum: 100_000 }) }),
     },
   )
 
-export const paymentsWebhookRoutes = new Elysia({ prefix: '/webhooks' }).post(
+export const paymentsWebhookRoutes = new Elysia({
+  prefix: '/webhooks',
+  detail: { tags: ['Webhooks'] },
+}).post(
   '/:provider',
   async ({ params, headers, request, set }) => {
     if (!['paystack', 'hubtel', 'dev'].includes(params.provider)) {
@@ -187,5 +212,8 @@ export const paymentsWebhookRoutes = new Elysia({ prefix: '/webhooks' }).post(
       rawBody,
     )
   },
-  { params: t.Object({ provider: t.String({ maxLength: 20 }) }) },
+  {
+    detail: { summary: 'Receive a payment provider webhook' },
+    params: t.Object({ provider: t.String({ maxLength: 20 }) }),
+  },
 )

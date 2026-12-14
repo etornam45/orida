@@ -18,6 +18,9 @@ export const auth = new Elysia({ name: 'auth' })
   .use(jwt({ name: 'jwt', secret: env.JWT_SECRET }))
   .macro({
     auth: (roles: UserRole[] | true) => ({
+      detail: {
+        security: [{ bearer: [] }],
+      },
       resolve: async ({ jwt, headers }) => {
         const header = headers.authorization
         if (!header?.startsWith('Bearer ')) throw ApiError.unauthenticated()

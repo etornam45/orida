@@ -44,7 +44,7 @@ function adminOnly() {
   return { auth: ['admin'] as UserRole[] }
 }
 
-export const adminRoutes = new Elysia({ prefix: '/admin' })
+export const adminRoutes = new Elysia({ prefix: '/admin', detail: { tags: ['Admin'] } })
   .use(auth)
   .get(
     '/riders',
@@ -77,6 +77,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'List rider applications and profiles' },
       query: t.Composite([
         limitQuery,
         t.Object({ status: t.Optional(t.String({ maxLength: 20 })) }),
@@ -140,7 +141,11 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
         ledger,
       }
     },
-    { ...adminOnly(), params: idParams },
+    {
+      ...adminOnly(),
+      detail: { summary: 'Get rider detail with documents and recent activity' },
+      params: idParams,
+    },
   )
   .post(
     '/riders/:id/approve',
@@ -153,7 +158,11 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
       if (!rows[0]) throw ApiError.notFound('Rider application not found')
       return rows[0]
     },
-    { ...adminOnly(), params: idParams },
+    {
+      ...adminOnly(),
+      detail: { summary: 'Approve a pending rider application' },
+      params: idParams,
+    },
   )
   .post(
     '/riders/:id/reject',
@@ -168,6 +177,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'Reject a pending rider application' },
       params: idParams,
       body: t.Object({ reason: t.Optional(t.String({ maxLength: 500 })) }),
     },
@@ -185,6 +195,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'Suspend a rider' },
       params: idParams,
       body: t.Object({ reason: t.Optional(t.String({ maxLength: 500 })) }),
     },
@@ -206,6 +217,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'Verify or unverify a rider document' },
       params: t.Object({
         id: t.String({ maxLength: 64 }),
         documentId: t.String({ maxLength: 64 }),
@@ -245,6 +257,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'Create an order on behalf of a customer' },
       body: t.Object({
         phone: t.String({ minLength: 7, maxLength: 20 }),
         pickup: t.Object({
@@ -297,6 +310,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'List users' },
       query: t.Composite([
         pageQuery,
         t.Object({
@@ -335,7 +349,11 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
 
       return { ...user, counts, orders }
     },
-    { ...adminOnly(), params: idParams },
+    {
+      ...adminOnly(),
+      detail: { summary: 'Get user detail with recent orders' },
+      params: idParams,
+    },
   )
   .patch(
     '/users/:id',
@@ -365,6 +383,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'Update a user name or role' },
       params: idParams,
       body: t.Object({
         fullName: t.Optional(t.String({ maxLength: 120 })),
@@ -392,6 +411,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'Block a user account' },
       params: idParams,
       body: t.Object({ reason: t.String({ minLength: 3, maxLength: 500 }) }),
     },
@@ -409,7 +429,11 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
       if (!rows[0]) throw ApiError.notFound('User not found')
       return rows[0]
     },
-    { ...adminOnly(), params: idParams },
+    {
+      ...adminOnly(),
+      detail: { summary: 'Unblock a user account' },
+      params: idParams,
+    },
   )
   .post(
     '/orders/:id/cancel',
@@ -419,6 +443,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'Cancel an order as admin' },
       params: idParams,
       body: t.Object({ reason: t.String({ minLength: 3, maxLength: 500 }) }),
     },
@@ -460,6 +485,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'List orders' },
       query: t.Composite([
         limitQuery,
         t.Object({ status: t.Optional(t.String({ maxLength: 20 })) }),
@@ -493,6 +519,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'List disputes' },
       query: t.Composite([
         pageQuery,
         t.Object({ status: t.Optional(t.String({ maxLength: 20 })) }),
@@ -514,6 +541,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'Resolve or reject an open dispute' },
       params: idParams,
       body: t.Object({
         status: t.Union([t.Literal('resolved'), t.Literal('rejected')]),
@@ -549,6 +577,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'List wallet ledger entries' },
       query: t.Composite([
         pageQuery,
         t.Object({ riderId: t.Optional(t.String({ maxLength: 36 })) }),
@@ -581,6 +610,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'List background jobs' },
       query: t.Composite([
         pageQuery,
         t.Object({ status: t.Optional(t.String({ maxLength: 10 })) }),
@@ -600,7 +630,11 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
       await sql`SELECT pg_notify('jobs', ${rows[0].task})`
       return rows[0]
     },
-    { ...adminOnly(), params: idParams },
+    {
+      ...adminOnly(),
+      detail: { summary: 'Retry a dead background job' },
+      params: idParams,
+    },
   )
   .delete(
     '/jobs/:id',
@@ -609,7 +643,11 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
       if (!rows[0]) throw ApiError.notFound('Job not found')
       set.status = 204
     },
-    { ...adminOnly(), params: idParams },
+    {
+      ...adminOnly(),
+      detail: { summary: 'Delete a background job' },
+      params: idParams,
+    },
   )
   .get(
     '/config',
@@ -629,7 +667,11 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
       `)
       return { rows, total: count?.total ?? 0 }
     },
-    { ...adminOnly(), query: pageQuery },
+    {
+      ...adminOnly(),
+      detail: { summary: 'List app config keys' },
+      query: pageQuery,
+    },
   )
   .put(
     '/config/:id',
@@ -644,6 +686,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'Upsert an app config value' },
       params: idParams,
       body: t.Object({ value: t.Unknown() }),
     },
@@ -685,7 +728,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
       `
       return { orders, riders, money, jobs }
     },
-    adminOnly(),
+    { ...adminOnly(), detail: { summary: 'Get live ops stats snapshot' } },
   )
   .get(
     '/stats/series',
@@ -736,6 +779,7 @@ export const adminRoutes = new Elysia({ prefix: '/admin' })
     },
     {
       ...adminOnly(),
+      detail: { summary: 'Get daily ops stats time series' },
       query: t.Object({ days: t.Optional(t.Numeric({ minimum: 1, maximum: 90 })) }),
     },
   )

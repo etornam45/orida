@@ -32,7 +32,7 @@ async function issueTokens(
   }
 }
 
-export const authRoutes = new Elysia({ prefix: '/auth' })
+export const authRoutes = new Elysia({ prefix: '/auth', detail: { tags: ['Auth'] } })
   .use(auth)
   .post(
     '/otp/request',
@@ -41,6 +41,7 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
       return service.requestOtp(body.phone, ip)
     },
     {
+      detail: { summary: 'Request an OTP for phone login' },
       body: t.Object({
         phone: t.String({ minLength: 6, maxLength: 24 }),
       }),
@@ -53,6 +54,7 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
       return issueTokens(jwt, session)
     },
     {
+      detail: { summary: 'Verify OTP and issue access tokens' },
       body: t.Object({
         phone: t.String({ minLength: 6, maxLength: 24 }),
         code: t.String({ minLength: 6, maxLength: 6 }),
@@ -67,6 +69,7 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
       return issueTokens(jwt, session)
     },
     {
+      detail: { summary: 'Refresh an access token' },
       body: t.Object({
         refreshToken: t.String({ minLength: 20, maxLength: 256 }),
       }),
@@ -79,6 +82,7 @@ export const authRoutes = new Elysia({ prefix: '/auth' })
       return { ok: true }
     },
     {
+      detail: { summary: 'Revoke a refresh token' },
       body: t.Object({
         refreshToken: t.String({ minLength: 20, maxLength: 256 }),
       }),

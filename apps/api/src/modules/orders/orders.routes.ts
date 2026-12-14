@@ -29,7 +29,7 @@ const orderStatus = t.Union([
   t.Literal('disputed'),
 ])
 
-export const orderRoutes = new Elysia({ prefix: '/orders' })
+export const orderRoutes = new Elysia({ prefix: '/orders', detail: { tags: ['Orders'] } })
   .use(auth)
   .post(
     '/',
@@ -40,6 +40,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Create a delivery order' },
       body: t.Object({
         pickup: point,
         dropoff: point,
@@ -57,6 +58,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
   )
   .get('/:id', ({ user, params }) => service.getOrder(user, params.id), {
     auth: true,
+    detail: { summary: 'Get an order by id' },
     params: orderParams,
   })
   .post(
@@ -67,6 +69,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Cancel an order' },
       params: orderParams,
       body: t.Object({
         reason: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
@@ -79,7 +82,11 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       await limit(`orders:code:${user.id}`, 10, 60_000)
       return service.rotateDeliveryCode(user, params.id)
     },
-    { auth: ['customer', 'admin'], params: orderParams },
+    {
+      auth: ['customer', 'admin'],
+      detail: { summary: 'Rotate the delivery confirmation code' },
+      params: orderParams,
+    },
   )
   .post(
     '/:id/pickup',
@@ -89,6 +96,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Mark an order as picked up' },
       params: orderParams,
       body: t.Optional(
         t.Object({ photoKey: t.Optional(t.Union([t.String({ maxLength: 500 }), t.Null()])) }),
@@ -105,6 +113,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Mark an order as delivered with code' },
       params: orderParams,
       body: t.Object({
         deliveryCode: t.Optional(t.String({ minLength: 6, maxLength: 6 })),
@@ -119,7 +128,11 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       await limit(`orders:complete:${user.id}`, 30, 60_000)
       return service.completeOrder(user, params.id)
     },
-    { auth: ['customer', 'admin'], params: orderParams },
+    {
+      auth: ['customer', 'admin'],
+      detail: { summary: 'Complete a delivered order' },
+      params: orderParams,
+    },
   )
   .post(
     '/:id/raise-price',
@@ -129,6 +142,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Raise the proposed order price' },
       params: orderParams,
       body: t.Object({ price: t.Numeric({ minimum: 1, maximum: 1_000_000 }) }),
     },
@@ -141,6 +155,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
     },
     {
       auth: true,
+      detail: { summary: 'Rate a completed order' },
       params: orderParams,
       body: t.Object({
         stars: t.Numeric({ minimum: 1, maximum: 5 }),
@@ -156,6 +171,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
     },
     {
       auth: true,
+      detail: { summary: 'Open a dispute on an order' },
       params: orderParams,
       body: t.Object({ reason: t.String({ minLength: 5, maxLength: 1000 }) }),
     },
@@ -166,7 +182,11 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
       await limit(`orders:accept:${user.id}`, 60, 60_000)
       return service.acceptFixedPrice(user, params.id)
     },
-    { auth: memberRoles, params: orderParams },
+    {
+      auth: memberRoles,
+      detail: { summary: 'Accept a fixed-price order as rider' },
+      params: orderParams,
+    },
   )
   .put(
     '/:id/pickup-pin',
@@ -176,6 +196,7 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Set or update the pickup pin' },
       params: orderParams,
       body: t.Object({
         lat: t.Numeric({ minimum: -90, maximum: 90 }),
@@ -191,15 +212,17 @@ export const orderRoutes = new Elysia({ prefix: '/orders' })
     },
     {
       auth: memberRoles,
+      detail: { summary: 'Cancel an assigned order as rider' },
       params: orderParams,
       body: t.Object({ reason: t.String({ minLength: 3, maxLength: 500 }) }),
     },
   )
 
-export const myOrderRoutes = new Elysia({ prefix: '/me/orders' })
+export const myOrderRoutes = new Elysia({ prefix: '/me/orders', detail: { tags: ['Orders'] } })
   .use(auth)
   .get('/', ({ user, query }) => service.listMyOrders(user, query), {
     auth: true,
+    detail: { summary: 'List orders for the current user' },
     query: t.Object({
       status: t.Optional(orderStatus),
       scope: t.Optional(t.Union([t.Literal('sent'), t.Literal('jobs')])),
@@ -208,19 +231,25 @@ export const myOrderRoutes = new Elysia({ prefix: '/me/orders' })
     }),
   })
 
-export const riderOrderRoutes = new Elysia({ prefix: '/rider/orders' }).use(auth).get(
-  '/available',
-  async ({ user, query }) => {
-    await limit(`orders:available:${user.id}`, 60, 60_000)
-    return service.listAvailableOrders(user, query)
-  },
-  {
-    auth: memberRoles,
-    query: t.Object({
-      lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
-      lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),
-      radiusM: t.Optional(t.Numeric({ minimum: 500, maximum: 20_000 })),
-      limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50 })),
-    }),
-  },
-)
+export const riderOrderRoutes = new Elysia({
+  prefix: '/rider/orders',
+  detail: { tags: ['Rider'] },
+})
+  .use(auth)
+  .get(
+    '/available',
+    async ({ user, query }) => {
+      await limit(`orders:available:${user.id}`, 60, 60_000)
+      return service.listAvailableOrders(user, query)
+    },
+    {
+      auth: memberRoles,
+      detail: { summary: 'List available orders near the rider' },
+      query: t.Object({
+        lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
+        lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),
+        radiusM: t.Optional(t.Numeric({ minimum: 500, maximum: 20_000 })),
+        limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50 })),
+      }),
+    },
+  )

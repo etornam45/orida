@@ -16,32 +16,35 @@ function extension(contentType: string): string {
   throw ApiError.validation('Unsupported content type')
 }
 
-export const uploadRoutes = new Elysia({ prefix: '/uploads' }).use(auth).post(
-  '/presign',
-  ({ user, body }) => {
-    const isDocument = body.kind === 'document' || body.kind === 'dispute'
-    if (!isDocument && !(IMAGE_TYPES as readonly string[]).includes(body.contentType)) {
-      throw ApiError.validation('Only JPEG, PNG or WebP images are supported')
-    }
-    if (
-      isDocument &&
-      body.contentType !== 'application/pdf' &&
-      !(IMAGE_TYPES as readonly string[]).includes(body.contentType)
-    ) {
-      throw ApiError.validation('Only PDF or image documents are supported')
-    }
+export const uploadRoutes = new Elysia({ prefix: '/uploads', detail: { tags: ['Uploads'] } })
+  .use(auth)
+  .post(
+    '/presign',
+    ({ user, body }) => {
+      const isDocument = body.kind === 'document' || body.kind === 'dispute'
+      if (!isDocument && !(IMAGE_TYPES as readonly string[]).includes(body.contentType)) {
+        throw ApiError.validation('Only JPEG, PNG or WebP images are supported')
+      }
+      if (
+        isDocument &&
+        body.contentType !== 'application/pdf' &&
+        !(IMAGE_TYPES as readonly string[]).includes(body.contentType)
+      ) {
+        throw ApiError.validation('Only PDF or image documents are supported')
+      }
 
-    const storageKey = `uploads/${body.kind}/${user.id}/${newId()}.${extension(body.contentType)}`
-    return {
-      ...presignPut(storageKey, body.contentType),
-      maxBytes: env.MAX_UPLOAD_BYTES,
-    }
-  },
-  {
-    auth: true,
-    body: t.Object({
-      kind: t.Union(KINDS.map((kind) => t.Literal(kind))),
-      contentType: t.String({ minLength: 5, maxLength: 100 }),
-    }),
-  },
-)
+      const storageKey = `uploads/${body.kind}/${user.id}/${newId()}.${extension(body.contentType)}`
+      return {
+        ...presignPut(storageKey, body.contentType),
+        maxBytes: env.MAX_UPLOAD_BYTES,
+      }
+    },
+    {
+      auth: true,
+      detail: { summary: 'Create a presigned upload URL' },
+      body: t.Object({
+        kind: t.Union(KINDS.map((kind) => t.Literal(kind))),
+        contentType: t.String({ minLength: 5, maxLength: 100 }),
+      }),
+    },
+  )

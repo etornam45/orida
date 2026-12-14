@@ -64,7 +64,11 @@ async function subscribeOrders(client: Client): Promise<void> {
   for (const row of rows) subscribe(client, `${REALTIME_CHANNEL_PREFIX.order}${row.id}`)
 }
 
-export const wsRoutes = new Elysia().use(auth).ws('/v1/ws', {
+export const wsRoutes = new Elysia({ detail: { tags: ['Realtime'] } }).use(auth).ws('/v1/ws', {
+  detail: {
+    summary: 'Realtime WebSocket gateway',
+    security: [{ bearer: [] }],
+  },
   async open(ws) {
     const query = ws.data.query as Record<string, string | undefined>
     const headers = ws.data.headers as Record<string, string | undefined>
