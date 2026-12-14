@@ -24,8 +24,8 @@ export default function SendTabs() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Bike',
-          tabBarIcon: ({ color }) => <TabIcon name="bike" color={color} />,
+          title: 'Send',
+          tabBarIcon: ({ color }) => <TabIcon name="navigationFilled" color={color} />,
         }}
       />
       <Tabs.Screen

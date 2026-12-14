@@ -7,6 +7,7 @@ import { isActiveOrder, orderStatus } from '@/lib/order-status'
 import { queryKeys } from '@/lib/query'
 import type { OrderSummary } from '@/lib/types'
 import { Button, EmptyState, OrderCard, OrderListSkeleton, Screen, Stack, Text } from '@/ui'
+import { View } from 'react-native'
 
 export default function OrdersScreen() {
   const orders = useQuery({
@@ -46,6 +47,8 @@ export default function OrdersScreen() {
           {past.length > 0 ? <Section title="History" orders={past} /> : null}
         </Stack>
       )}
+
+      <View style={{ height: 50 }} />
     </Screen>
   )
 }

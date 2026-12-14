@@ -28,13 +28,14 @@ import User from '@keyline-icons/react-native/sharp/duotone/icons/user'
 import Users from '@keyline-icons/react-native/sharp/duotone/icons/users'
 import Wallet from '@keyline-icons/react-native/sharp/duotone/icons/wallet'
 import X from '@keyline-icons/react-native/sharp/duotone/icons/x'
+import NavigationFill from '@keyline-icons/react-native/sharp/fill/icons/navigation'
 import StarFill from '@keyline-icons/react-native/sharp/fill/icons/star'
 import type { ComponentProps, ComponentType } from 'react'
 import { colors, emptyIconSize, iconSize } from './theme'
 
 type GlyphProps = ComponentProps<typeof PackageIcon>
 
-// Every icon in the app is duotone, except starFilled: a selected rating star is solid.
+// Most icons are duotone; filled variants are for solid marks (rating star, send tab).
 const icons = {
   arrowLeft: ArrowLeft,
   bike: Bike,
@@ -51,6 +52,7 @@ const icons = {
   logOut: LogOut,
   pin: MapPin,
   navigation: Navigation,
+  navigationFilled: NavigationFill,
   navigationLine: NavigationLine,
   package: PackageIcon,
   packageOpen: PackageOpen,
