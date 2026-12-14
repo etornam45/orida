@@ -20,7 +20,7 @@ export const uploadRoutes = new Elysia({ prefix: '/uploads', detail: { tags: ['U
   .use(auth)
   .post(
     '/presign',
-    ({ user, body }) => {
+    ({ user, body, request }) => {
       const isDocument = body.kind === 'document' || body.kind === 'dispute'
       if (!isDocument && !(IMAGE_TYPES as readonly string[]).includes(body.contentType)) {
         throw ApiError.validation('Only JPEG, PNG or WebP images are supported')
@@ -35,7 +35,7 @@ export const uploadRoutes = new Elysia({ prefix: '/uploads', detail: { tags: ['U
 
       const storageKey = `uploads/${body.kind}/${user.id}/${newId()}.${extension(body.contentType)}`
       return {
-        ...presignPut(storageKey, body.contentType),
+        ...presignPut(storageKey, body.contentType, request.headers.get('host')?.split(':')[0]),
         maxBytes: env.MAX_UPLOAD_BYTES,
       }
     },

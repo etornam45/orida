@@ -248,7 +248,7 @@ export const riderOrderRoutes = new Elysia({
       query: t.Object({
         lat: t.Optional(t.Numeric({ minimum: -90, maximum: 90 })),
         lng: t.Optional(t.Numeric({ minimum: -180, maximum: 180 })),
-        radiusM: t.Optional(t.Numeric({ minimum: 500, maximum: 20_000 })),
+        radiusM: t.Optional(t.Numeric({ minimum: 500, maximum: 30_000 })),
         limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50 })),
       }),
     },

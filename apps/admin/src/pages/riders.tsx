@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -22,7 +23,7 @@ import {
   type RiderDocument,
   type RiderRow,
 } from '@/lib/api'
-import { dateTime, ghs, label, localPhone } from '@/lib/format'
+import { dateTime, ghs, ghsToPesewas, label, localPhone } from '@/lib/format'
 import { useAction, useDialogTarget, useLoad } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 
@@ -133,7 +134,10 @@ export function RidersPage() {
   const [stamp, setStamp] = useState(0)
   const sheet = useDialogTarget<RiderRow>()
   const reasonDialog = useDialogTarget<{ rider: RiderRow; verb: Verb }>()
+  const topupDialog = useDialogTarget<RiderRow>()
   const [reason, setReason] = useState('')
+  const [amount, setAmount] = useState('')
+  const [topupReason, setTopupReason] = useState('')
   const action = useAction(reload)
 
   function ask(verb: Verb) {
@@ -157,6 +161,26 @@ export function RidersPage() {
     if (ok) {
       reasonDialog.close()
       sheet.close()
+    }
+  }
+
+  async function confirmTopup() {
+    const rider = topupDialog.target
+    if (!rider) return
+    const pesewas = ghsToPesewas(amount)
+    const note = topupReason.trim()
+    if (pesewas === null || pesewas > 1_000_000 || note.length < 3) return
+    const ok = await action.run(
+      () =>
+        post(`/admin/riders/${rider.user_id}/wallet/cash-topup`, {
+          amount: pesewas,
+          reason: note,
+        }),
+      `${rider.full_name ?? 'Rider'} topped up`,
+    )
+    if (ok) {
+      topupDialog.close()
+      setStamp((value) => value + 1)
     }
   }
 
@@ -219,6 +243,13 @@ export function RidersPage() {
         }}
         onReject={() => ask('reject')}
         onSuspend={() => ask('suspend')}
+        onTopUp={() => {
+          const rider = sheet.target
+          if (!rider) return
+          setAmount('')
+          setTopupReason('')
+          topupDialog.show(rider)
+        }}
         onReview={(document, verified) => {
           const rider = sheet.target
           if (!rider) return
@@ -265,6 +296,50 @@ export function RidersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={topupDialog.open} onOpenChange={topupDialog.setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Top up {topupDialog.target?.full_name ?? 'rider'}</DialogTitle>
+            <DialogDescription>
+              Records cash you collected. The amount is added to their wallet.
+            </DialogDescription>
+          </DialogHeader>
+          <Field id="topup-amount" label="Amount (GHS)">
+            <Input
+              id="topup-amount"
+              inputMode="decimal"
+              value={amount}
+              placeholder="0.00"
+              onChange={(event) => setAmount(event.target.value)}
+            />
+          </Field>
+          <Field id="topup-reason" label="Reason">
+            <Textarea
+              id="topup-reason"
+              value={topupReason}
+              maxLength={500}
+              onChange={(event) => setTopupReason(event.target.value)}
+            />
+          </Field>
+          <DialogFooter>
+            <Button variant="secondary" onClick={topupDialog.close}>
+              Cancel
+            </Button>
+            <Button
+              disabled={
+                action.busy ||
+                ghsToPesewas(amount) === null ||
+                (ghsToPesewas(amount) ?? 0) > 1_000_000 ||
+                topupReason.trim().length < 3
+              }
+              onClick={() => void confirmTopup()}
+            >
+              Top up
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
@@ -278,6 +353,7 @@ function RiderSheet({
   onApprove,
   onReject,
   onSuspend,
+  onTopUp,
   onReview,
 }: {
   rider: RiderRow | null
@@ -288,6 +364,7 @@ function RiderSheet({
   onApprove: () => void
   onReject: () => void
   onSuspend: () => void
+  onTopUp: () => void
   onReview: (document: RiderDocument, verified: boolean) => void
 }) {
   const detail = useLoad(
@@ -332,7 +409,7 @@ function RiderSheet({
           <Skeleton className="h-4 w-3/4" />
         </div>
       ) : record ? (
-        <RiderBody record={record} busy={busy} onReview={onReview} />
+        <RiderBody record={record} busy={busy} onReview={onReview} onTopUp={onTopUp} />
       ) : detail.error ? (
         <p className="py-5 text-body text-destructive">{detail.error}</p>
       ) : null}
@@ -344,10 +421,12 @@ function RiderBody({
   record,
   busy,
   onReview,
+  onTopUp,
 }: {
   record: RiderDetail
   busy: boolean
   onReview: (document: RiderDocument, verified: boolean) => void
+  onTopUp: () => void
 }) {
   return (
     <>
@@ -403,6 +482,9 @@ function RiderBody({
             { label: 'Account', value: record.wallet_status ? label(record.wallet_status) : '-' },
           ]}
         />
+        <Button size="sm" className="mt-3" disabled={busy} onClick={onTopUp}>
+          Top up
+        </Button>
       </DetailSection>
       <DetailSection title="Recent orders">
         {record.orders.length === 0 ? (

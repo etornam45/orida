@@ -23,10 +23,22 @@ export interface PresignedUpload {
   headers: Record<string, string>
 }
 
-function presign(method: 'GET' | 'PUT', storageKey: string): { url: string; expiresAt: string } {
+function presign(
+  method: 'GET' | 'PUT',
+  storageKey: string,
+  reachableHost?: string,
+): { url: string; expiresAt: string } {
   const endpoint = new URL(env.S3_ENDPOINT)
+  const hostname =
+    reachableHost &&
+    (endpoint.hostname === 'localhost' || endpoint.hostname === '127.0.0.1') &&
+    reachableHost !== 'localhost' &&
+    reachableHost !== '127.0.0.1'
+      ? reachableHost
+      : endpoint.hostname
+  const endpointHost = endpoint.port ? `${hostname}:${endpoint.port}` : hostname
   const pathStyle = env.S3_FORCE_PATH_STYLE
-  const host = pathStyle ? endpoint.host : `${env.S3_BUCKET}.${endpoint.host}`
+  const host = pathStyle ? endpointHost : `${env.S3_BUCKET}.${endpointHost}`
   const path = pathStyle
     ? `/${env.S3_BUCKET}/${encodeKey(storageKey)}`
     : `/${encodeKey(storageKey)}`
@@ -69,15 +81,19 @@ function presign(method: 'GET' | 'PUT', storageKey: string): { url: string; expi
   )
   const signature = createHmac('sha256', signingKey).update(stringToSign).digest('hex')
 
-  const origin = pathStyle ? endpoint.origin : `${endpoint.protocol}//${host}`
+  const origin = `${endpoint.protocol}//${host}`
   return {
     url: `${origin}${path}?${canonicalQuery}&X-Amz-Signature=${signature}`,
     expiresAt: new Date(now.getTime() + env.S3_PRESIGN_TTL_SECONDS * 1000).toISOString(),
   }
 }
 
-export function presignPut(storageKey: string, contentType: string): PresignedUpload {
-  const signed = presign('PUT', storageKey)
+export function presignPut(
+  storageKey: string,
+  contentType: string,
+  reachableHost?: string,
+): PresignedUpload {
+  const signed = presign('PUT', storageKey, reachableHost)
   return {
     uploadUrl: signed.url,
     storageKey,

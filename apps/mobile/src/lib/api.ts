@@ -1,4 +1,5 @@
 import { type ApiSession, createApi } from '@orida/api-client'
+import { File } from 'expo-file-system'
 import {
   type DocType,
   getErrorMessage,
@@ -439,9 +440,6 @@ export async function presign(
   return unwrap(await post({ kind, contentType }))
 }
 
-// The API signs upload URLs for its own storage address, which in development is localhost.
-// A phone or Android emulator cannot reach the computer's localhost, so swap in the host the
-// app already uses to reach the API.
 function reachableUploadUrl(url: string): string {
   const apiHost = /^https?:\/\/([^/:]+)/.exec(API_URL)?.[1]
   if (!apiHost) return url
@@ -454,12 +452,11 @@ export async function uploadImage(
   contentType: string,
 ): Promise<string> {
   const signed = await presign(kind, contentType)
-  const file = await fetch(uri)
-  const body = await file.blob()
+  const bytes = await new File(uri).bytes()
   const response = await fetch(reachableUploadUrl(signed.uploadUrl), {
     method: 'PUT',
-    headers: signed.headers,
-    body,
+    headers: { ...signed.headers, 'Content-Length': String(bytes.byteLength) },
+    body: bytes,
   })
   if (!response.ok) throw new ApiCallError('Upload failed', 'UPLOAD_FAILED', response.status)
   return signed.storageKey
