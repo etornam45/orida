@@ -49,7 +49,7 @@ export default function RegisterScreen() {
           label="Full name"
           value={name}
           onChangeText={setName}
-          placeholder="Ama Mensah"
+          placeholder="Benjamin Etornam"
           autoComplete="name"
           textContentType="name"
           error={error}
