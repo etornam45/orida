@@ -31,6 +31,30 @@ export const borderWidth = 2
 export const iconSize = 24
 export const emptyIconSize = 48
 
+export const fonts = {
+  regular: 'Outfit_400Regular',
+  medium: 'Outfit_500Medium',
+  semibold: 'Outfit_600SemiBold',
+  bold: 'Outfit_700Bold',
+} as const
+
+export function fontForWeight(weight?: string | number): string {
+  const value = typeof weight === 'number' ? String(weight) : weight
+  switch (value) {
+    case '700':
+    case '800':
+    case '900':
+    case 'bold':
+      return fonts.bold
+    case '600':
+      return fonts.semibold
+    case '500':
+      return fonts.medium
+    default:
+      return fonts.regular
+  }
+}
+
 export const type = {
   display: { fontSize: 28, lineHeight: 32, fontWeight: '500' },
   title: { fontSize: 20, lineHeight: 24, fontWeight: '400' },

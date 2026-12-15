@@ -1,5 +1,5 @@
-import { Text as NativeText, type TextProps, type TextStyle } from 'react-native'
-import { colors, type Tone, type TypeVariant, type } from './theme'
+import { Text as NativeText, StyleSheet, type TextProps, type TextStyle } from 'react-native'
+import { colors, fontForWeight, type Tone, type TypeVariant, type } from './theme'
 
 export function Text({
   variant = 'body',
@@ -12,14 +12,17 @@ export function Text({
   tone?: Tone
   align?: TextStyle['textAlign']
 }) {
+  const flat: TextStyle =
+    StyleSheet.flatten([
+      type[variant] as TextStyle,
+      { color: tone === 'primary' ? colors.primary : colors[tone], textAlign: align },
+      style,
+    ]) ?? {}
+  const { fontWeight, fontFamily, ...rest } = flat
   return (
     <NativeText
       {...props}
-      style={[
-        type[variant],
-        { color: tone === 'primary' ? colors.primary : colors[tone], textAlign: align },
-        style,
-      ]}
+      style={[rest, { fontFamily: fontFamily ?? fontForWeight(fontWeight) }]}
     />
   )
 }

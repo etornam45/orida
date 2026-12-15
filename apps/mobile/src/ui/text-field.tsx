@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { TextInput, type TextInputProps, type TextStyle, View } from 'react-native'
 import { Text } from './text'
-import { borderWidth, colors, controlHeight, radius, space, type } from './theme'
+import { borderWidth, colors, controlHeight, fontForWeight, radius, space, type } from './theme'
 
 export function TextField({
   label,
@@ -21,6 +21,11 @@ export function TextField({
 }) {
   const [focused, setFocused] = useState(false)
   const borderColor = error ? colors.danger : focused ? colors.primary : colors.hairline
+  const {
+    fontWeight: inputWeight,
+    fontFamily: inputFontFamily,
+    ...restInputStyle
+  } = inputStyle ?? {}
   return (
     <View style={{ gap: space[8] }}>
       {label ? (
@@ -58,7 +63,8 @@ export function TextField({
             height: controlHeight,
             color: colors.ink,
             fontSize: type.body.fontSize,
-            ...inputStyle,
+            fontFamily: inputFontFamily ?? fontForWeight(inputWeight),
+            ...restInputStyle,
           }}
         />
       </View>

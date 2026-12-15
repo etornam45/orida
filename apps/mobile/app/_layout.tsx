@@ -2,6 +2,13 @@ import 'react-native-gesture-handler'
 import '@/lib/location'
 import '@/lib/mapbox'
 
+import {
+  Outfit_400Regular,
+  Outfit_500Medium,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+  useFonts,
+} from '@expo-google-fonts/outfit'
 import { REALTIME_EVENTS } from '@orida/shared'
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Stack } from 'expo-router'
@@ -22,31 +29,41 @@ import { colors } from '@/ui'
 void SplashScreen.preventAutoHideAsync().catch(() => undefined)
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Outfit_400Regular,
+    Outfit_500Medium,
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+  })
+  const fontsReady = fontsLoaded || Boolean(fontError)
+
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.paper }}>
       <QueryClientProvider client={queryClient}>
         <StatusBar style="dark" />
-        <Bridges />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: colors.paper },
-          }}
-        >
-          <Stack.Screen name="search" options={{ presentation: 'modal' }} />
-        </Stack>
+        <Bridges fontsReady={fontsReady} />
+        {fontsReady ? (
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: colors.paper },
+            }}
+          >
+            <Stack.Screen name="search" options={{ presentation: 'modal' }} />
+          </Stack>
+        ) : null}
       </QueryClientProvider>
     </GestureHandlerRootView>
   )
 }
 
-function Bridges() {
+function Bridges({ fontsReady }: { fontsReady: boolean }) {
   const hydrated = useSession((state) => state.hydrated)
   const modeHydrated = useMode((state) => state.hydrated)
 
   useEffect(() => {
-    if (hydrated && modeHydrated) void SplashScreen.hideAsync()
-  }, [hydrated, modeHydrated])
+    if (hydrated && modeHydrated && fontsReady) void SplashScreen.hideAsync()
+  }, [hydrated, modeHydrated, fontsReady])
 
   return (
     <>

@@ -5,6 +5,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { App } from './app'
 import { AuthProvider } from './auth'
+import '@fontsource-variable/outfit'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(

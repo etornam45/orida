@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { colors, TabIcon, tabScreenOptions } from '@/ui'
+import { colors, fonts, TabIcon, tabScreenOptions } from '@/ui'
 
 export default function SendTabs() {
   const insets = useSafeAreaInsets()
@@ -18,7 +18,7 @@ export default function SendTabs() {
           paddingTop: 6,
           paddingBottom: insets.bottom,
         },
-        tabBarLabelStyle: { fontSize: 13, lineHeight: 16 },
+        tabBarLabelStyle: { fontSize: 13, lineHeight: 16, fontFamily: fonts.regular },
       }}
     >
       <Tabs.Screen

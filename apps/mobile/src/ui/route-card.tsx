@@ -2,7 +2,7 @@ import { Pressable, TextInput, View } from 'react-native'
 import { type DuotoneName, IconDuotone } from './icon'
 import { type Coordinates, NavigateButton } from './navigate-button'
 import { Text } from './text'
-import { borderWidth, colors, iconSize, type } from './theme'
+import { borderWidth, colors, fonts, iconSize, type } from './theme'
 
 const BADGE = 40
 const CONNECTOR_WIDTH = 2
@@ -135,6 +135,7 @@ export function RouteSearch({
               flex: 1,
               color: colors.ink,
               fontSize: type.body.fontSize,
+              fontFamily: fonts.regular,
               paddingVertical: 0,
             }}
           />
