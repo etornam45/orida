@@ -11,9 +11,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Path } from 'react-native-svg'
-import { fonts, space } from './theme'
 
 const AnimatedPath = Animated.createAnimatedComponent(Path)
 
@@ -39,14 +37,12 @@ const PATH_LENGTH = 1624
 const STROKE_MS = 1400
 const FILL_MS = 480
 const INNER_MS = 480
-const WORDMARK_MS = 480
 const HOLD_MS = 900
 const EXIT_MS = 320
 const FILL_DELAY = STROKE_MS
 const INNER_DELAY = STROKE_MS + 40
-const WORDMARK_DELAY = STROKE_MS + 200
 // Mount the app after the bloom finishes so Mapbox can't steal frames mid-fill.
-const REVEAL_AT = WORDMARK_DELAY + WORDMARK_MS
+const REVEAL_AT = Math.max(FILL_DELAY + FILL_MS, INNER_DELAY + INNER_MS)
 const BG = '#005C29'
 const SHELL = '#39FF64'
 
@@ -61,10 +57,9 @@ type Props = {
 
 /**
  * Stroke Draw & Fill Bloom splash: traces the neon outer shell at constant speed,
- * then blooms the fill / cutout / wordmark via native view opacity (not SVG props).
+ * then blooms the fill / cutout via native view opacity (not SVG props).
  */
 export function AnimatedSplash({ ready, onReveal, onFinish }: Props) {
-  const insets = useSafeAreaInsets()
   const [started, setStarted] = useState(false)
   const [animationDone, setAnimationDone] = useState(false)
   const exiting = useRef(false)
@@ -76,8 +71,6 @@ export function AnimatedSplash({ ready, onReveal, onFinish }: Props) {
   const fillProgress = useSharedValue(0)
   const innerScale = useSharedValue(0.72)
   const innerOpacity = useSharedValue(0)
-  const wordmarkOpacity = useSharedValue(0)
-  const wordmarkY = useSharedValue(10)
   const overlayOpacity = useSharedValue(1)
   const logoScale = useSharedValue(1)
 
@@ -109,20 +102,9 @@ export function AnimatedSplash({ ready, onReveal, onFinish }: Props) {
       INNER_DELAY,
       withTiming(1, { duration: INNER_MS, easing: settle }),
     )
-    wordmarkOpacity.value = withDelay(
-      WORDMARK_DELAY,
-      withTiming(1, { duration: WORDMARK_MS, easing: Easing.out(Easing.quad) }),
-    )
-    wordmarkY.value = withDelay(
-      WORDMARK_DELAY,
-      withTiming(0, { duration: WORDMARK_MS, easing: settle }),
-    )
 
     const revealTimer = setTimeout(() => onRevealRef.current?.(), REVEAL_AT)
-    const doneTimer = setTimeout(
-      () => setAnimationDone(true),
-      REVEAL_AT + HOLD_MS,
-    )
+    const doneTimer = setTimeout(() => setAnimationDone(true), REVEAL_AT + HOLD_MS)
     return () => {
       clearTimeout(revealTimer)
       clearTimeout(doneTimer)
@@ -130,10 +112,8 @@ export function AnimatedSplash({ ready, onReveal, onFinish }: Props) {
       cancelAnimation(fillProgress)
       cancelAnimation(innerScale)
       cancelAnimation(innerOpacity)
-      cancelAnimation(wordmarkOpacity)
-      cancelAnimation(wordmarkY)
     }
-  }, [started, drawn, fillProgress, innerScale, innerOpacity, wordmarkOpacity, wordmarkY])
+  }, [started, drawn, fillProgress, innerScale, innerOpacity])
 
   useEffect(() => {
     if (!animationDone || !ready || exiting.current) return
@@ -168,11 +148,6 @@ export function AnimatedSplash({ ready, onReveal, onFinish }: Props) {
   const innerStyle = useAnimatedStyle(() => ({
     opacity: innerOpacity.value,
     transform: [{ scale: innerScale.value }],
-  }))
-
-  const wordmarkStyle = useAnimatedStyle(() => ({
-    opacity: wordmarkOpacity.value,
-    transform: [{ translateY: wordmarkY.value }],
   }))
 
   return (
@@ -214,16 +189,6 @@ export function AnimatedSplash({ ready, onReveal, onFinish }: Props) {
           />
         </Svg>
       </Animated.View>
-
-      <Animated.Text
-        style={[
-          styles.wordmark,
-          { bottom: insets.bottom + space[32], fontFamily: fonts.semibold },
-          wordmarkStyle,
-        ]}
-      >
-        Orida
-      </Animated.Text>
     </Animated.View>
   )
 }
@@ -246,13 +211,5 @@ const styles = StyleSheet.create({
   innerLayer: {
     ...StyleSheet.absoluteFill,
     transformOrigin: INNER_ORIGIN,
-  },
-  wordmark: {
-    position: 'absolute',
-    alignSelf: 'center',
-    color: '#FFFFFF',
-    fontSize: 22,
-    lineHeight: 30,
-    letterSpacing: 0.6,
   },
 })
