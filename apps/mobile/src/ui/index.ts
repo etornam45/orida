@@ -1,4 +1,5 @@
 export { ActiveJobCard } from './active-job-card'
+export { AnimatedSplash } from './animated-splash'
 export { Avatar, portraitUri } from './avatar'
 export { Button } from './button'
 export { CallButton } from './call-button'

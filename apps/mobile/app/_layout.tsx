@@ -15,8 +15,9 @@ import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-q
 import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { listOrders } from '@/lib/api'
 import { useLive } from '@/lib/live'
 import { syncLocationSharing } from '@/lib/location'
@@ -25,7 +26,7 @@ import { queryClient, queryKeys } from '@/lib/query'
 import { onRealtime, realtime } from '@/lib/realtime'
 import { useMode, useSession } from '@/lib/session'
 import { useMe } from '@/lib/use-data'
-import { colors, Toaster } from '@/ui'
+import { AnimatedSplash, colors, Toaster } from '@/ui'
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined)
 
@@ -37,36 +38,38 @@ export default function RootLayout() {
     Outfit_700Bold,
   })
   const fontsReady = fontsLoaded || Boolean(fontError)
+  const [splashVisible, setSplashVisible] = useState(true)
+  const hydrated = useSession((state) => state.hydrated)
+  const modeHydrated = useMode((state) => state.hydrated)
+  const appReady = hydrated && modeHydrated && fontsReady
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.paper }}>
-      <QueryClientProvider client={queryClient}>
-        <StatusBar style="dark" />
-        <Bridges fontsReady={fontsReady} />
-        {fontsReady ? (
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.paper },
-            }}
-          >
-            <Stack.Screen name="search" options={{ presentation: 'modal' }} />
-          </Stack>
-        ) : null}
-        <Toaster />
-      </QueryClientProvider>
-    </GestureHandlerRootView>
+    <SafeAreaProvider>
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.paper }}>
+        <QueryClientProvider client={queryClient}>
+          <StatusBar style={splashVisible ? 'light' : 'dark'} />
+          <Bridges />
+          {fontsReady ? (
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.paper },
+              }}
+            >
+              <Stack.Screen name="search" options={{ presentation: 'modal' }} />
+            </Stack>
+          ) : null}
+          <Toaster />
+          {splashVisible ? (
+            <AnimatedSplash ready={appReady} onFinish={() => setSplashVisible(false)} />
+          ) : null}
+        </QueryClientProvider>
+      </GestureHandlerRootView>
+    </SafeAreaProvider>
   )
 }
 
-function Bridges({ fontsReady }: { fontsReady: boolean }) {
-  const hydrated = useSession((state) => state.hydrated)
-  const modeHydrated = useMode((state) => state.hydrated)
-
-  useEffect(() => {
-    if (hydrated && modeHydrated && fontsReady) void SplashScreen.hideAsync()
-  }, [hydrated, modeHydrated, fontsReady])
-
+function Bridges() {
   return (
     <>
       <RealtimeBridge />
