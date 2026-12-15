@@ -159,7 +159,7 @@ export default function Onboarding() {
                 marginTop: space[16],
                 marginBottom: space[24],
                 padding: space[16],
-                borderRadius: 24,
+                borderRadius: space[8],
                 backgroundColor: colors.primarySoft,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -177,11 +177,11 @@ export default function Onboarding() {
               <Text
                 variant="caption"
                 tone="primary"
-                style={{ fontWeight: '600', letterSpacing: 1.2 }}
+                style={{ fontWeight: '700', letterSpacing: 1.2 }}
               >
                 {item.eyebrow}
               </Text>
-              <Text variant="display" style={{ maxWidth: 330 }}>
+              <Text variant="title" style={{ maxWidth: 330, fontWeight: '700' }}>
                 {item.title}
               </Text>
               <Text tone="muted" style={{ maxWidth: 330 }}>
