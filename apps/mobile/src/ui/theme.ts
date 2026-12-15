@@ -6,6 +6,7 @@ export const colors = {
   hairline: '#E4E1DB',
   danger: '#8C2F2F',
   dangerSoft: '#F7E6E6',
+  dangerHairline: '#E6C2C2',
   primary: '#34B36B',
   primaryDark: '#005C29',
   primarySoft: '#E3F5EA',

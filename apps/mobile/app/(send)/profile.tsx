@@ -323,11 +323,10 @@ export default function ProfileScreen() {
           <GroupRow icon="phone" label="Support" onPress={() => router.push('/support')} />
         </Group>
 
-        <Group>
+        <Group tone="danger">
           <GroupRow
             icon="logOut"
             label="Log out"
-            tone="danger"
             onPress={() => {
               if (!signOut.isPending) signOut.mutate()
             }}
@@ -335,7 +334,6 @@ export default function ProfileScreen() {
           <GroupRow
             icon="delete"
             label="Delete account"
-            tone="danger"
             onPress={() => setConfirmDelete((open) => !open)}
           />
           {confirmDelete ? (
