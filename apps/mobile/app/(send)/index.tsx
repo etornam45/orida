@@ -20,7 +20,7 @@ import {
   reversePlace,
   touchSavedPlace,
 } from '@/lib/api'
-import { pickContactPhone } from '@/lib/contacts'
+import { contactsPickerAvailable, pickContactPhone } from '@/lib/contacts'
 import { currentPoint } from '@/lib/location'
 import { queryKeys } from '@/lib/query'
 import { saveDeliveryCode } from '@/lib/session'
@@ -315,16 +315,16 @@ export default function SendHome() {
       onBack={
         step === 'dropoff'
           ? () => {
-              setError(null)
-              clearPickup()
-            }
+            setError(null)
+            clearPickup()
+          }
           : step === 'price'
             ? () => {
-                setError(null)
-                setDropoffConfirmed(false)
-                // The price step frames the whole trip; put the pin back on the drop-off.
-                if (dropoff) setCenter(dropoff)
-              }
+              setError(null)
+              setDropoffConfirmed(false)
+              // The price step frames the whole trip; put the pin back on the drop-off.
+              if (dropoff) setCenter(dropoff)
+            }
             : undefined
       }
       pin={step !== 'price'}
@@ -443,7 +443,9 @@ export default function SendHome() {
       }
       sheetHeader={
         step === 'price' ? (
-          <View />
+          <Text variant="title" align="center" style={{ fontWeight: '700' }}>
+            Choose your price
+          </Text>
         ) : (
           step === 'dropoff' && pickup ? (
             <RouteSearch
@@ -508,24 +510,20 @@ function PriceSheet({
   quote: { price: { min: number; max: number; suggested: number } } | null
   loading: boolean
 }) {
-  const [contactError, setContactError] = useState<string | null>(null)
+  const canPickContact = contactsPickerAvailable()
 
   async function chooseContact() {
-    setContactError(null)
     try {
       const number = await pickContactPhone()
       if (number) onPhone(number)
     } catch {
-      setContactError("Contacts aren't available in this build. Type the number instead.")
+      // The button is hidden when the module is missing. A later failure leaves the field editable.
     }
   }
 
   return (
     <Stack space={16}>
       <SoftCard>
-        <Text variant="title" align="center" style={{ fontWeight: '700' }}>
-          Choose your price
-        </Text>
         {quote ? (
           <PriceCounter
             value={price ?? quote.price.suggested}
@@ -546,30 +544,28 @@ function PriceSheet({
         <View style={{ flex: 1 }}>
           <TextField
             value={phone}
-            onChangeText={(value) => {
-              setContactError(null)
-              onPhone(value)
-            }}
+            onChangeText={onPhone}
             keyboardType="phone-pad"
             placeholder="Receiver phone"
-            error={contactError}
           />
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Choose receiver from contacts"
-          onPress={() => void chooseContact()}
-          style={{
-            width: 48,
-            height: 48,
-            borderRadius: 8,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: colors.primarySoft,
-          }}
-        >
-          <IconDuotone name="users" color={colors.primary} size={24} />
-        </Pressable>
+        {canPickContact ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Choose receiver from contacts"
+            onPress={() => void chooseContact()}
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 8,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.primarySoft,
+            }}
+          >
+            <IconDuotone name="users" color={colors.primary} size={24} />
+          </Pressable>
+        ) : null}
       </Row>
       <TextField
         value={packageNote}
@@ -595,7 +591,7 @@ function WeightNotice() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <IconDuotone name="package" color={colors.primary} size={24} />
         <View style={{ flex: 1 }}>
-          <Text variant="title">{`Max weight ${MAX_PACKAGE_WEIGHT_KG} kg`}</Text>
+          <Text variant="body" style={{ fontWeight: '600' }}>{`Max weight ${MAX_PACKAGE_WEIGHT_KG} kg`}</Text>
           <Text variant="caption" tone="muted">
             Riders cannot take heavier packages
           </Text>

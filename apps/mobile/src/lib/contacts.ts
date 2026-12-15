@@ -11,9 +11,12 @@ import { requireOptionalNativeModule } from 'expo'
  * Throws when the module is missing from the running build. The check happens before the
  * module is loaded, so a build without it fails cleanly instead of crashing on import.
  */
+export function contactsPickerAvailable(): boolean {
+  return requireOptionalNativeModule('ExpoContactsNext') != null
+}
+
 export async function pickContactPhone(): Promise<string | null> {
-  // Native module name used by expo-contacts. Absent until the app is rebuilt with it.
-  if (!requireOptionalNativeModule('ExpoContactsNext')) {
+  if (!contactsPickerAvailable()) {
     throw new Error('Contacts need a rebuilt app')
   }
   const { Contact, ContactField } = await import('expo-contacts')

@@ -185,10 +185,10 @@ export default function ProfileScreen() {
               {user?.fullName || 'Add your name'}
             </Text>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+          <View style={{ flexDirection: 'column', alignItems: 'center', gap: 2 }}>
             {user && user.ratingCount > 0 ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Icon name="star" color={colors.primary} size={16} />
+                <Icon name="starFilled" color={colors.primary} size={14} />
                 <Text variant="caption">{`${rating.toFixed(1)} · ${user.ratingCount} ${
                   user.ratingCount === 1 ? 'rating' : 'ratings'
                 }`}</Text>

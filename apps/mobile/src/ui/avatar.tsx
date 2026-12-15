@@ -36,7 +36,7 @@ export function Avatar({
           height: size,
           borderRadius: size / 2,
           overflow: 'hidden',
-          backgroundColor: colors.primarySoft,
+          backgroundColor: colors.primary,
         }}
       >
         <Image source={{ uri }} style={{ width: size, height: size }} />

@@ -32,7 +32,7 @@ export function PriceCounter({
           label="−"
           accessibilityLabel="Lower price"
           disabled={value <= min}
-          background={onSoft ? colors.white : undefined}
+          background={onSoft ? colors.primary : undefined}
           onPress={() => onChange(clamp(value - PRICE_STEP_PESEWAS))}
         />
         <Text variant="display" align="center" style={{ minWidth: 176 }}>
@@ -42,7 +42,7 @@ export function PriceCounter({
           label="+"
           accessibilityLabel="Raise price"
           disabled={value >= max}
-          background={onSoft ? colors.white : undefined}
+          background={onSoft ? colors.primary : undefined}
           onPress={() => onChange(clamp(value + PRICE_STEP_PESEWAS))}
         />
       </View>

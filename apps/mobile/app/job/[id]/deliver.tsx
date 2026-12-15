@@ -93,21 +93,6 @@ export default function DeliverJob() {
         {order.isError && !data ? (
           <LoadError label="Couldn't load this job" onRetry={() => void order.refetch()} />
         ) : null}
-        {data ? (
-          <Group>
-            <GroupItem>
-              <PlaceRow kind="dropoff" text={data.dropoff.text} point={data.dropoff} />
-            </GroupItem>
-            <GroupItem>
-              <ContactRow
-                relation="Receiver"
-                name={data.receiverName}
-                phone={data.receiverPhone}
-                compact
-              />
-            </GroupItem>
-          </Group>
-        ) : null}
 
         <Stack space={8}>
           <SectionLabel label="Delivery code" />
@@ -133,6 +118,22 @@ export default function DeliverJob() {
           disabled={mutation.isPending}
           onPress={() => void capture()}
         />
+
+        {data ? (
+          <Group>
+            <GroupItem>
+              <PlaceRow kind="dropoff" text={data.dropoff.text} point={data.dropoff} />
+            </GroupItem>
+            <GroupItem>
+              <ContactRow
+                relation="Receiver"
+                name={data.receiverName}
+                phone={data.receiverPhone}
+                compact
+              />
+            </GroupItem>
+          </Group>
+        ) : null}
       </Stack>
     </Screen>
   )

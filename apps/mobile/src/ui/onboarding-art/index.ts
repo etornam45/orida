@@ -1,6 +1,0 @@
-export { default as sendAcrossTown } from './01_send_across_town'
-export { default as youSetThePrice } from './02_you_set_the_price'
-export { default as watchItArrive } from './03_watch_it_arrive'
-export { default as onlyTheRightPerson } from './04_only_the_right_person'
-export { default as earnOnYourBike } from './05_earn_on_your_bike'
-export { default as applyOnceThenRide } from './06_apply_once_then_ride'

@@ -4,7 +4,7 @@ import { Button } from './button'
 import { RouteStops } from './route-stops'
 import { StatusPill } from './status-pill'
 import { Text } from './text'
-import { colors } from './theme'
+import { colors, radius } from './theme'
 
 /**
  * The job the rider is in the middle of, pinned to the top of the ride home. Says what to
@@ -29,7 +29,7 @@ export function ActiveJobCard({
       style={{
         gap: 12,
         padding: 12,
-        borderRadius: 12,
+        borderRadius: radius,
         borderWidth: 2,
         borderColor: colors.primary,
         backgroundColor: colors.white,

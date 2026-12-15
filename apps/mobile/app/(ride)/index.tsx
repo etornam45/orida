@@ -2,7 +2,7 @@ import { feeForDistance, formatGhs } from '@orida/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { Pressable } from 'react-native'
+import { ActivityIndicator, Pressable, Switch, View } from 'react-native'
 import {
   ApiCallError,
   acceptFixed,
@@ -18,20 +18,23 @@ import {
 } from '@/lib/api'
 import { firstName, formatDistance } from '@/lib/format'
 import { useLocationDenied } from '@/lib/live'
-import { currentPoint } from '@/lib/location'
+import { currentPoint, lastKnownPoint } from '@/lib/location'
 import { queryKeys } from '@/lib/query'
-import type { AvailableOrder } from '@/lib/types'
+import type { AvailableOrder, Me } from '@/lib/types'
 import { useMe } from '@/lib/use-data'
 import {
   ActiveJobCard,
   Avatar,
   Button,
+  colors,
   EmptyState,
-  ModeSwitch,
-  Price,
+  Icon,
+  OrderListSkeleton,
   portraitUri,
+  radius,
   RequestCard,
   Screen,
+  SectionLabel,
   Stack,
   Text,
 } from '@/ui'
@@ -81,14 +84,32 @@ export default function RideHome() {
 
   const presence = useMutation({
     mutationFn: async (online: boolean) => {
-      const point = await currentPoint()
-      return setPresence({ online, lat: point?.lat, lng: point?.lng })
+      // Do not wait on a fresh GPS fix here — that made the switch feel stuck.
+      if (!online) return setPresence({ online: false })
+      const point = await lastKnownPoint()
+      return setPresence({ online: true, lat: point?.lat, lng: point?.lng })
     },
-    onSuccess: async () => {
+    onMutate: async (next) => {
+      setError(null)
+      await client.cancelQueries({ queryKey: queryKeys.me })
+      const previous = client.getQueryData<Me>(queryKeys.me)
+      client.setQueryData<Me>(queryKeys.me, (current) => {
+        if (!current?.rider) return current
+        return { ...current, rider: { ...current.rider, isOnline: next } }
+      })
+      return { previous }
+    },
+    onSuccess: (result) => {
       setBlocked(false)
-      await client.invalidateQueries({ queryKey: queryKeys.me })
+      setError(null)
+      client.setQueryData<Me>(queryKeys.me, (current) => {
+        if (!current?.rider) return current
+        return { ...current, rider: { ...current.rider, isOnline: result.online } }
+      })
+      void client.invalidateQueries({ queryKey: queryKeys.me })
     },
-    onError: (cause) => {
+    onError: (cause, _next, context) => {
+      if (context?.previous) client.setQueryData(queryKeys.me, context.previous)
       if (cause instanceof ApiCallError && cause.code === 'CUSTOMER_ORDER_ACTIVE') {
         setBlocked(false)
         setError(errorText(cause))
@@ -167,6 +188,13 @@ export default function RideHome() {
     setOffering(order.id)
   }
 
+  const busyId =
+    (accept.isPending && accept.variables?.id) ||
+    (answerCounter.isPending && answerCounter.variables?.order.id) ||
+    (withdraw.isPending && withdraw.variables?.id) ||
+    (offer.isPending && offer.variables?.id) ||
+    null
+
   return (
     <Screen
       title={firstName(me.data?.fullName)}
@@ -177,7 +205,7 @@ export default function RideHome() {
           accessibilityLabel="Profile"
           onPress={() => router.push('/(send)/profile')}
         >
-          <Avatar name={me.data?.fullName} uri={portraitUri(me.data?.fullName)} size={40} />
+          <Avatar name={me.data?.fullName} uri={portraitUri(me.data?.fullName)} size={30} />
         </Pressable>
       }
       refresh={{
@@ -190,30 +218,94 @@ export default function RideHome() {
       }}
     >
       <Stack space={24}>
-        {wallet.data ? <Price pesewas={wallet.data.balance} display /> : null}
-        {cannotCover ? (
-          <>
+        <View
+          style={{
+            gap: 12,
+            marginTop: 8,
+            padding: 12,
+            borderRadius: radius,
+            backgroundColor: colors.white,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <Text variant="title" style={{ flex: 1, fontWeight: '500', lineHeight: 31 }}>
+              {presence.isPending
+                ? presence.variables
+                  ? 'Going online…'
+                  : 'Going offline…'
+                : online
+                  ? 'Online'
+                  : 'Offline'}
+            </Text>
+            {cannotCover ? (
+              <Button
+                label="Top up"
+                small
+                onPress={() => router.push('/(ride)/wallet')}
+              />
+            ) : (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {presence.isPending ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : null}
+                <Switch
+                  value={online}
+                  disabled={presence.isPending}
+                  onValueChange={(value) => presence.mutate(value)}
+                  trackColor={{ false: colors.hairline, true: colors.primary }}
+                  thumbColor={colors.paper}
+                  ios_backgroundColor={colors.hairline}
+                />
+              </View>
+            )}
+          </View>
+          {cannotCover ? (
             <Text variant="caption" tone="danger">
               Top up to go online
             </Text>
-            <Button label="Top up" onPress={() => router.push('/(ride)/wallet')} />
-          </>
-        ) : (
-          <ModeSwitch
-            value={online ? 'on' : 'off'}
-            options={[
-              { value: 'off', label: 'Offline' },
-              { value: 'on', label: 'Online' },
-            ]}
-            onChange={(value) => presence.mutate(value === 'on')}
-          />
-        )}
-        {locationDenied ? (
-          <Text variant="caption" tone="danger">
-            Location access is off, so customers cannot see you on the map. Turn it on in your phone
-            settings.
-          </Text>
-        ) : null}
+          ) : null}
+
+          {wallet.data ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open wallet"
+              onPress={() => router.push('/(ride)/wallet')}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <Icon name="wallet" size={16} color={colors.muted} />
+              <Text variant="caption" tone="muted" style={{ flex: 1 }}>
+                Wallet
+              </Text>
+              <Text variant="body" style={{ fontWeight: '500' }}>
+                {formatGhs(wallet.data.balance)}
+              </Text>
+            </Pressable>
+          ) : null}
+
+          {locationDenied ? (
+            <Text variant="caption" tone="danger">
+              Location is off. Customers cannot see you on the map until you turn it on in Settings.
+            </Text>
+          ) : null}
+
+          {error ? (
+            <Text variant="caption" tone="danger">
+              {error}
+            </Text>
+          ) : null}
+        </View>
+
         {activeJob ? (
           <ActiveJobCard
             stage={activeJob.status === 'confirmed' ? 'pickup' : 'deliver'}
@@ -223,13 +315,20 @@ export default function RideHome() {
             onContinue={() => router.push({ pathname: '/job/[id]', params: { id: activeJob.id } })}
           />
         ) : null}
-        {sorted.length === 0 ? (
+
+        {requests.isLoading && !requests.data ? (
+          <Stack space={8}>
+            <SectionLabel label="Nearby" />
+            <OrderListSkeleton count={2} />
+          </Stack>
+        ) : sorted.length === 0 ? (
           <EmptyState
             art={online ? 'searching' : 'empty'}
             label={online ? 'No requests nearby yet.' : 'Go online to see delivery requests.'}
           />
         ) : (
           <Stack space={8}>
+            <SectionLabel label="Nearby" />
             {sorted.map((item) => (
               <RequestCard
                 key={item.id}
@@ -252,8 +351,8 @@ export default function RideHome() {
                       }
                     : null
                 }
-                accepting={accept.isPending || answerCounter.isPending || withdraw.isPending}
-                sending={offer.isPending}
+                accepting={busyId === item.id && !offer.isPending}
+                sending={offer.isPending && busyId === item.id}
                 onAccept={() => {
                   setError(null)
                   accept.mutate(item)
@@ -278,11 +377,6 @@ export default function RideHome() {
             ))}
           </Stack>
         )}
-        {error ? (
-          <Text variant="caption" tone="danger">
-            {error}
-          </Text>
-        ) : null}
       </Stack>
     </Screen>
   )

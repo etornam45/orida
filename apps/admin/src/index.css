@@ -44,10 +44,12 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
-  /* Mobile brand colors, for places shadcn has no semantic slot. */
+  /* Mobile colors from apps/mobile/src/ui/theme.ts, for places shadcn has no slot. */
   --color-brand: var(--brand);
   --color-brand-dark: var(--brand-dark);
   --color-brand-soft: var(--brand-soft);
+  --color-inactive: var(--inactive);
+  --color-surface: var(--surface);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -71,47 +73,54 @@
 
 /* Tokens mirror apps/mobile/src/ui/theme.ts. The app is light only, like mobile. */
 :root {
-  --paper: #f6f5f2;
+  --paper: #ffffff;
   --ink: #141414;
+  --muted-ink: #5c5a56;
+  --inactive: #6e6e6e;
+  --hairline: #e4e1db;
+  --danger: #8c2f2f;
+  --danger-soft: #f7e6e6;
   --brand: #34b36b;
   --brand-dark: #005c29;
   --brand-soft: #e3f5ea;
+  /* Mobile `white`: the soft fill behind paper. */
+  --surface: #f1f1f1;
 
   --background: var(--paper);
   --foreground: var(--ink);
-  --card: #ffffff;
+  --card: var(--paper);
   --card-foreground: var(--ink);
-  --popover: #ffffff;
+  --popover: var(--paper);
   --popover-foreground: var(--ink);
   --primary: var(--ink);
-  --primary-foreground: #ffffff;
-  --secondary: #ffffff;
+  --primary-foreground: var(--paper);
+  --secondary: var(--surface);
   --secondary-foreground: var(--ink);
-  --muted: #efede8;
-  --muted-foreground: #5c5a56;
+  --muted: var(--surface);
+  --muted-foreground: var(--muted-ink);
   --accent: var(--brand-soft);
-  --accent-foreground: var(--brand);
-  --destructive: #8c2f2f;
-  --destructive-soft: #f7e6e6;
-  --border: #e4e1db;
-  --input: #e4e1db;
+  --accent-foreground: var(--brand-dark);
+  --destructive: var(--danger);
+  --destructive-soft: var(--danger-soft);
+  --border: var(--hairline);
+  --input: var(--hairline);
   --ring: var(--brand);
 
   --chart-1: var(--brand);
   --chart-2: var(--brand-dark);
   --chart-3: var(--ink);
-  --chart-4: #9a968f;
-  --chart-5: #8c2f2f;
+  --chart-4: var(--inactive);
+  --chart-5: var(--danger);
 
   --radius: 0.5rem;
 
   --sidebar: var(--paper);
-  --sidebar-foreground: #5c5a56;
+  --sidebar-foreground: var(--muted-ink);
   --sidebar-primary: var(--ink);
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary-foreground: var(--paper);
   --sidebar-accent: var(--brand-soft);
-  --sidebar-accent-foreground: var(--brand);
-  --sidebar-border: #e4e1db;
+  --sidebar-accent-foreground: var(--brand-dark);
+  --sidebar-border: var(--hairline);
   --sidebar-ring: var(--brand);
 }
 

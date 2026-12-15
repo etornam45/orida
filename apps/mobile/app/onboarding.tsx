@@ -8,53 +8,45 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native'
-import { SvgXml } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSession } from '@/lib/session'
-import {
-  applyOnceThenRide,
-  earnOnYourBike,
-  onlyTheRightPerson,
-  sendAcrossTown,
-  watchItArrive,
-  youSetThePrice,
-} from '@/ui/onboarding-art'
-import { Button, colors, space, Stack, Text } from '@/ui'
+import { bike, code, documents, pay, searching, signup } from '@/ui/illustrations'
+import { Button, colors, FormArt, space, Stack, Text } from '@/ui'
 
 const slides = [
   {
     key: 'send',
-    art: sendAcrossTown,
+    art: bike,
     title: 'Send a parcel across Kumasi',
     body: 'Hand a small package to a rider. It goes from a shop, a home, or wherever you pin on the map.',
   },
   {
     key: 'price',
-    art: youSetThePrice,
+    art: pay,
     title: 'You set the price',
     body: 'Name what you will pay. Riders nearby can accept it, or offer a different fare.',
   },
   {
     key: 'watch',
-    art: watchItArrive,
+    art: searching,
     title: 'Follow it to the door',
     body: 'Once a rider takes the job, watch the trip from pickup through to drop-off.',
   },
   {
     key: 'code',
-    art: onlyTheRightPerson,
+    art: code,
     title: 'Only the right person receives it',
     body: 'The receiver reads a six-digit code. The rider photographs the handoff before the trip ends.',
   },
   {
     key: 'earn',
-    art: earnOnYourBike,
+    art: signup,
     title: 'Earn on your bike',
     body: 'Go online, take trips close to you, and collect the fare in cash.',
   },
   {
     key: 'apply',
-    art: applyOnceThenRide,
+    art: documents,
     title: 'Apply once, then ride',
     body: 'Share your name, your bike, and a few documents. After a review, you can start delivering.',
   },
@@ -122,12 +114,8 @@ export default function Onboarding() {
         })}
         renderItem={({ item }) => (
           <View style={{ width, height: pageHeight, paddingHorizontal: space[24] }}>
-            <View style={{ flex: 1, marginBottom: space[16], alignItems: 'center' }}>
-              <SvgXml
-                xml={item.art}
-                width={width - space[24] * 2}
-                height={Math.max(pageHeight - 148, 0)}
-              />
+            <View style={{ flex: 1, justifyContent: 'center', marginBottom: space[16] }}>
+              <FormArt xml={item.art} height={Math.min(280, Math.max(pageHeight * 0.46, 168))} />
             </View>
             <Stack space={8}>
               <Text variant="title">{item.title}</Text>

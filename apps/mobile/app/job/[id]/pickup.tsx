@@ -76,11 +76,16 @@ export default function PickupJob() {
       }
     >
       <Stack space={24}>
-        <Text variant="display">At the pickup</Text>
-
         {order.isError && !data ? (
           <LoadError label="Couldn't load this job" onRetry={() => void order.refetch()} />
         ) : null}
+
+        <PhotoProof
+          uri={photo?.uri ?? null}
+          label="Add a photo"
+          disabled={mutation.isPending}
+          onPress={() => void capture()}
+        />
 
         {data ? (
           <Group>
@@ -100,13 +105,6 @@ export default function PickupJob() {
             ) : null}
           </Group>
         ) : null}
-
-        <PhotoProof
-          uri={photo?.uri ?? null}
-          label="Add a photo"
-          disabled={mutation.isPending}
-          onPress={() => void capture()}
-        />
       </Stack>
     </Screen>
   )

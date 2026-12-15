@@ -152,26 +152,24 @@ export default function NavigateJob() {
               </Group>
             ) : null}
 
-            {data ? (
+            {data && inexact ? (
               <Stack space={8}>
-                {inexact ? (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 8,
-                      padding: 12,
-                      borderRadius: 12,
-                      backgroundColor: colors.primarySoft,
-                    }}
-                  >
-                    <Icon name="pin" size={20} color={colors.primary} />
-                    <Text variant="caption" tone="ink" style={{ flex: 1 }}>
-                      The pickup spot is approximate. Call the sender to confirm where to meet.
-                    </Text>
-                  </View>
-                ) : null}
-                {inexact && data.status === 'confirmed' ? (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: 12,
+                    borderRadius: 12,
+                    backgroundColor: colors.primarySoft,
+                  }}
+                >
+                  <Icon name="pin" size={20} color={colors.primary} />
+                  <Text variant="caption" tone="ink" style={{ flex: 1 }}>
+                    The pickup spot is approximate. Call the sender to confirm where to meet.
+                  </Text>
+                </View>
+                {data.status === 'confirmed' ? (
                   <>
                     <Button
                       label={pin.isPending ? 'Saving' : 'Set meeting point here'}
@@ -196,39 +194,46 @@ export default function NavigateJob() {
                     ) : null}
                   </>
                 ) : null}
-                <Group title="Contacts">
-                  <GroupItem>
-                    <ContactRow relation="Sender" phone={data.pickupContact} compact />
-                  </GroupItem>
-                  <GroupItem>
-                    <ContactRow
-                      relation="Receiver"
-                      name={data.receiverName}
-                      phone={data.receiverPhone}
-                      compact
-                    />
-                  </GroupItem>
-                </Group>
               </Stack>
             ) : null}
 
-            <Button
-              label="Cancel order"
-              variant="quiet"
-              tone="danger"
-              disabled={!data}
-              onPress={() => router.push({ pathname: '/job/[id]/cancel', params: { id: orderId } })}
-            />
-            <Button
-              label="Report a problem"
-              variant="quiet"
-              tone="danger"
-              small
-              disabled={!data}
-              onPress={() =>
-                router.push({ pathname: '/job/[id]/dispute', params: { id: orderId } })
-              }
-            />
+            {data ? (
+              <Group title="Contacts">
+                <GroupItem>
+                  <ContactRow relation="Sender" phone={data.pickupContact} compact />
+                </GroupItem>
+                <GroupItem>
+                  <ContactRow
+                    relation="Receiver"
+                    name={data.receiverName}
+                    phone={data.receiverPhone}
+                    compact
+                  />
+                </GroupItem>
+              </Group>
+            ) : null}
+
+            <Stack space={8}>
+              <Button
+                label="Cancel order"
+                variant="quiet"
+                tone="danger"
+                disabled={!data}
+                onPress={() =>
+                  router.push({ pathname: '/job/[id]/cancel', params: { id: orderId } })
+                }
+              />
+              <Button
+                label="Report a problem"
+                variant="quiet"
+                tone="danger"
+                small
+                disabled={!data}
+                onPress={() =>
+                  router.push({ pathname: '/job/[id]/dispute', params: { id: orderId } })
+                }
+              />
+            </Stack>
           </Stack>
         </View>
       }

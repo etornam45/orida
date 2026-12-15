@@ -1,5 +1,5 @@
 export const colors = {
-  paper: '#F6F5F2',
+  paper: '#ffffff',
   ink: '#141414',
   muted: '#5C5A56',
   inactive: '#6e6e6e',
@@ -9,7 +9,7 @@ export const colors = {
   primary: '#34B36B',
   primaryDark: '#005C29',
   primarySoft: '#E3F5EA',
-  white: '#FFFFFF',
+  white: '#F1F1F1',
 } as const
 
 export const space = {

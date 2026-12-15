@@ -76,6 +76,15 @@ export async function syncLocationSharing(active: boolean): Promise<void> {
 
 const LOCATION_WAIT_MS = 8_000
 
+/** Cached fix only — no fresh GPS wait. Used for presence toggles. */
+export async function lastKnownPoint(): Promise<{ lat: number; lng: number } | null> {
+  const permission = await Location.getForegroundPermissionsAsync()
+  if (permission.status !== 'granted') return null
+  const last = await Location.getLastKnownPositionAsync().catch(() => null)
+  if (!last) return null
+  return { lat: last.coords.latitude, lng: last.coords.longitude }
+}
+
 export async function currentPoint(): Promise<{ lat: number; lng: number } | null> {
   const permission = await Location.requestForegroundPermissionsAsync()
   if (permission.status !== 'granted') return null
