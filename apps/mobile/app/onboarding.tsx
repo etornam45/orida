@@ -8,47 +8,54 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native'
+import { SvgXml } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useSession } from '@/lib/session'
-import { bike, code, documents, pay, searching, signup } from '@/ui/illustrations'
-import { Button, colors, FormArt, space, Stack, Text } from '@/ui'
+import { parcel, resume, scooter, tracking, verified, wallet } from '@/ui/illustrations'
+import { borderWidth, Button, colors, space, Stack, Text } from '@/ui'
 
 const slides = [
   {
     key: 'send',
-    art: bike,
+    art: parcel,
+    eyebrow: 'SEND',
     title: 'Send a parcel across Kumasi',
-    body: 'Hand a small package to a rider. It goes from a shop, a home, or wherever you pin on the map.',
+    body: 'Set pickup and drop-off, and a rider nearby comes for it.',
   },
   {
     key: 'price',
-    art: pay,
+    art: wallet,
+    eyebrow: 'PRICE',
     title: 'You set the price',
-    body: 'Name what you will pay. Riders nearby can accept it, or offer a different fare.',
+    body: 'Put in what you want to pay. Riders take it or suggest another.',
   },
   {
     key: 'watch',
-    art: searching,
-    title: 'Follow it to the door',
-    body: 'Once a rider takes the job, watch the trip from pickup through to drop-off.',
+    art: tracking,
+    eyebrow: 'TRACK',
+    title: 'Watch it on the way',
+    body: 'Follow the rider on the map until it gets there.',
   },
   {
     key: 'code',
-    art: code,
-    title: 'Only the right person receives it',
-    body: 'The receiver reads a six-digit code. The rider photographs the handoff before the trip ends.',
+    art: verified,
+    eyebrow: 'HANDOFF',
+    title: 'Only the receiver gets it',
+    body: 'The rider asks for the receiver’s code before ending the trip.',
   },
   {
     key: 'earn',
-    art: signup,
+    art: scooter,
+    eyebrow: 'RIDERS',
     title: 'Earn on your bike',
-    body: 'Go online, take trips close to you, and collect the fare in cash.',
+    body: 'Go online, pick jobs near you, and collect cash.',
   },
   {
     key: 'apply',
-    art: documents,
+    art: resume,
+    eyebrow: 'JOIN',
     title: 'Apply once, then ride',
-    body: 'Share your name, your bike, and a few documents. After a review, you can start delivering.',
+    body: 'Add your Ghana card and bike details. Once approved, you can ride.',
   },
 ] as const
 
@@ -84,15 +91,47 @@ export default function Onboarding() {
     <View style={{ flex: 1, backgroundColor: colors.paper, paddingTop: insets.top }}>
       <View
         style={{
-          height: 48,
+          height: 56,
           paddingHorizontal: space[24],
-          alignItems: 'flex-end',
-          justifyContent: 'center',
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
         }}
       >
-        {last ? null : (
-          <Pressable accessibilityRole="button" onPress={finish} hitSlop={12}>
-            <Text tone="muted">Skip</Text>
+        <Text variant="caption" tone="muted" style={{ fontWeight: '500' }}>
+          {String(index + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
+        </Text>
+        <View
+          style={{
+            position: 'absolute',
+            left: space[24],
+            right: space[24],
+            bottom: 0,
+            height: borderWidth * 2,
+            borderRadius: borderWidth * 2 / 2,
+            backgroundColor: colors.hairline,
+          }}
+        >
+          <View
+            style={{
+              width: `${((index + 1) / slides.length) * 100}%`,
+              height: borderWidth * 2,
+              borderRadius: borderWidth * 2 / 2,
+              backgroundColor: colors.primary,
+            }}
+          />
+        </View>
+        {last ? (
+          <View />
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Skip onboarding"
+            onPress={finish}
+            hitSlop={12}
+            style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+          >
+            <Text tone="muted" style={{ fontWeight: '500' }}>Skip</Text>
           </Pressable>
         )}
       </View>
@@ -114,12 +153,40 @@ export default function Onboarding() {
         })}
         renderItem={({ item }) => (
           <View style={{ width, height: pageHeight, paddingHorizontal: space[24] }}>
-            <View style={{ flex: 1, justifyContent: 'center', marginBottom: space[16] }}>
-              <FormArt xml={item.art} height={Math.min(280, Math.max(pageHeight * 0.46, 168))} />
+            <View
+              style={{
+                flex: 1,
+                marginTop: space[16],
+                marginBottom: space[24],
+                padding: space[16],
+                borderRadius: 24,
+                backgroundColor: colors.primarySoft,
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+              }}
+            >
+              <SvgXml
+                xml={item.art}
+                width={width - space[24] * 4}
+                height={Math.max(pageHeight - 188, 0)}
+                preserveAspectRatio="xMidYMid meet"
+              />
             </View>
             <Stack space={8}>
-              <Text variant="title">{item.title}</Text>
-              <Text tone="muted">{item.body}</Text>
+              <Text
+                variant="caption"
+                tone="primary"
+                style={{ fontWeight: '600', letterSpacing: 1.2 }}
+              >
+                {item.eyebrow}
+              </Text>
+              <Text variant="display" style={{ maxWidth: 330 }}>
+                {item.title}
+              </Text>
+              <Text tone="muted" style={{ maxWidth: 330 }}>
+                {item.body}
+              </Text>
             </Stack>
           </View>
         )}
@@ -127,25 +194,11 @@ export default function Onboarding() {
       <View
         style={{
           paddingHorizontal: space[24],
-          paddingTop: space[24],
+          paddingTop: space[16],
           paddingBottom: insets.bottom + space[16],
-          gap: space[24],
         }}
       >
-        <View style={{ flexDirection: 'row', gap: space[8] }}>
-          {slides.map((slide, dot) => (
-            <View
-              key={slide.key}
-              style={{
-                width: dot === index ? 20 : 8,
-                height: 8,
-                borderRadius: 4,
-                backgroundColor: dot === index ? colors.primary : colors.hairline,
-              }}
-            />
-          ))}
-        </View>
-        <Button label={last ? 'Get started' : 'Next'} onPress={next} />
+        <Button label={last ? 'Start using Orida' : 'Continue'} onPress={next} />
       </View>
     </View>
   )

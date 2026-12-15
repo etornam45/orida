@@ -245,7 +245,7 @@ export default function ProfileScreen() {
                         ? 'Rejected'
                         : 'Suspended'
                   }
-                  tone={rider.status === 'pending' ? 'active' : 'ended'}
+                  tone={rider.status === 'pending' ? 'active' : 'cancelled'}
                 />
               }
             />

@@ -15,4 +15,5 @@ export const tabScreenOptions = {
   headerShown: false,
   tabBarActiveTintColor: colors.primary,
   tabBarInactiveTintColor: colors.inactive,
+  tabBarHideOnKeyboard: true,
 } as const

@@ -1,7 +1,7 @@
 import type { OrderStatus } from '@orida/shared'
 import type { IconName } from '@/ui/icon'
 
-export type StatusTone = 'active' | 'done' | 'ended'
+export type StatusTone = 'active' | 'done' | 'ended' | 'cancelled'
 
 export interface StatusView {
   label: string
@@ -15,7 +15,7 @@ const VIEWS: Record<OrderStatus, StatusView> = {
   in_transit: { label: 'Out for delivery', tone: 'active', icon: 'route' },
   delivered: { label: 'Delivered', tone: 'done', icon: 'check' },
   completed: { label: 'Completed', tone: 'done', icon: 'check' },
-  cancelled: { label: 'Cancelled', tone: 'ended', icon: 'x' },
+  cancelled: { label: 'Cancelled', tone: 'cancelled', icon: 'x' },
   expired: { label: 'Expired', tone: 'ended', icon: 'clock' },
   disputed: { label: 'In review', tone: 'ended', icon: 'clock' },
 }

@@ -218,7 +218,11 @@ export default function NewOrder() {
       onUserMove={() => setDropoffSource(undefined)}
       sheet={
         <Stack space={24}>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 280 }}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+            style={{ maxHeight: 280 }}
+          >
             <Stack space={16}>
               <TextField value={query} onChangeText={setQuery} placeholder="Place" />
               {results.map((place) => (

@@ -39,7 +39,7 @@ export function Button({
           variant="body"
           align="center"
           tone={labelTone(variant, disabled, tone)}
-          style={{ fontWeight: '500' }}
+          style={{ fontWeight: '700' }}
         >
           {label}
         </Text>
@@ -87,9 +87,9 @@ function face(
   const danger = tone === 'danger'
   return {
     ...base,
-    backgroundColor: danger ? colors.danger : colors.primaryDark,
+    backgroundColor: danger ? colors.danger : colors.primary,
     borderWidth,
-    borderColor: danger ? colors.danger : colors.primaryDark,
+    borderColor: danger ? colors.danger : colors.primary,
   }
 }
 

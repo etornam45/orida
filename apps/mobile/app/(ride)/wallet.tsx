@@ -118,6 +118,7 @@ export default function WalletScreen() {
 
   return (
     <Screen
+      tab
       title="Wallet"
       footer={
         <Button

@@ -34,7 +34,7 @@ export function ModeSwitch<T extends string>({
               flex: 1,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: active ? colors.primaryDark : colors.paper,
+              backgroundColor: active ? colors.primary : colors.paper,
             }}
           >
             <Text variant="body" tone={active ? 'paper' : 'ink'} style={{ fontWeight: '500' }}>

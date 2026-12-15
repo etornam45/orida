@@ -112,10 +112,11 @@ export function Sheet({
   const height = useRef(new Animated.Value(snaps[defaultSnap])).current
   const start = useRef(snaps[defaultSnap])
 
-  // The body scrolls only when the sheet is full height and the content does not fit.
+  // The body scrolls when the sheet is full height (or compressed by the keyboard) and content overflows.
   const [full, setFull] = useState(snaps[defaultSnap] >= snaps.full - 1)
+  const [keyboardHeight, setKeyboardHeight] = useState(0)
   const [overflowing, setOverflowing] = useState(false)
-  const scrolls = full && overflowing
+  const scrolls = (full || keyboardHeight > 0) && overflowing
   const scrollsRef = useRef(false)
   scrollsRef.current = scrolls
   const scrollRef = useRef<ScrollViewInstance>(null)
@@ -186,25 +187,36 @@ export function Sheet({
     // which would keep re-snapping and block the user from dragging smaller.
   }, [height, snap, snapToken])
 
-  // Grow to full while the keyboard is up so fields on the price sheet stay reachable,
-  // then return to the snap the user had before.
+  // Keep fields reachable while the keyboard is up by fitting the sheet into the space
+  // above the keyboard, then restoring the snap the user had before.
   const beforeKeyboard = useRef<number | null>(null)
   const snapping = header != null
   useEffect(() => {
-    if (!snapping) return
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow'
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide'
-    const show = Keyboard.addListener(showEvent, () => {
-      height.stopAnimation((value) => {
-        beforeKeyboard.current = value
-      })
+    const show = Keyboard.addListener(showEvent, (event) => {
+      const nextKeyboard = event.endCoordinates.height
+      setKeyboardHeight(nextKeyboard)
+      if (!snapping) return
+      if (beforeKeyboard.current == null) {
+        height.stopAnimation((value) => {
+          beforeKeyboard.current = value
+        })
+      }
+      const s = snapsRef.current
+      const maxWithKeyboard = Math.max(
+        s.peek,
+        Math.round(windowHeight - nextKeyboard - insets.top - space[16]),
+      )
       Animated.timing(height, {
-        toValue: snapsRef.current.full,
+        toValue: Math.min(s.full, maxWithKeyboard),
         duration: SNAP_MS + 80,
         useNativeDriver: false,
       }).start()
     })
     const hide = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0)
+      if (!snapping) return
       const restore = beforeKeyboard.current
       beforeKeyboard.current = null
       if (restore == null) return
@@ -219,7 +231,7 @@ export function Sheet({
       show.remove()
       hide.remove()
     }
-  }, [snapping, height])
+  }, [snapping, height, windowHeight, insets.top])
 
   useEffect(() => {
     // Not native-driven: this view also animates `height` on the JS thread, and
@@ -228,13 +240,20 @@ export function Sheet({
   }, [offset])
 
   if (!header) {
+    const staticMaxHeight =
+      keyboardHeight > 0
+        ? Math.max(
+            160,
+            Math.round(windowHeight - keyboardHeight - insets.top - controlHeight - space[16]),
+          )
+        : Math.round(windowHeight * 0.8)
     return (
       <Animated.View
         style={[
           shellStyle(bottomPad),
           {
             paddingTop: space[8],
-            maxHeight: Math.round(windowHeight * 0.8),
+            maxHeight: staticMaxHeight,
             transform: [{ translateY: offset }],
           },
         ]}
@@ -242,6 +261,7 @@ export function Sheet({
         <Handle />
         <ScrollView
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           showsVerticalScrollIndicator={false}
           style={{ flexGrow: 0 }}
         >
@@ -271,6 +291,7 @@ export function Sheet({
           overScrollMode="never"
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           scrollEventThrottle={16}
           onScroll={(event) => {
             scrollY.current = event.nativeEvent.contentOffset.y

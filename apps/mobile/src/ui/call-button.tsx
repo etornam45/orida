@@ -24,7 +24,7 @@ export function CallButton({
         borderRadius: size / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.primaryDark,
+        backgroundColor: colors.primary,
       }}
     >
       <Icon name="phone" color={colors.white} size={size * 0.46} />

@@ -17,7 +17,7 @@ export function Text({
       {...props}
       style={[
         type[variant],
-        { color: tone === 'primary' ? colors.primaryDark : colors[tone], textAlign: align },
+        { color: tone === 'primary' ? colors.primary : colors[tone], textAlign: align },
         style,
       ]}
     />

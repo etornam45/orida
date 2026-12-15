@@ -1,6 +1,14 @@
 import { router } from 'expo-router'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Mapbox, mapboxReady } from '@/lib/mapbox'
 import { useMe } from '@/lib/use-data'
@@ -190,7 +198,10 @@ export function MapScreen({
   }, [fitKey, mapReady, mapHeight, fitBottom, topBar])
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.paper }}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: colors.paper }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
       <View
         style={{ flex: 1, marginBottom: -SHEET_RADIUS }}
         onLayout={(event) => setMapHeight(event.nativeEvent.layout.height)}
@@ -351,7 +362,7 @@ export function MapScreen({
       >
         {sheet}
       </Sheet>
-    </View>
+    </KeyboardAvoidingView>
   )
 }
 

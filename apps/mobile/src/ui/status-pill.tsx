@@ -3,15 +3,15 @@ import { Icon, type IconName } from './icon'
 import { Text } from './text'
 import { colors } from './theme'
 
-type Tone = 'active' | 'done' | 'ended'
+type Tone = 'active' | 'done' | 'ended' | 'cancelled'
 
 const FACE: Record<Tone, { background: string; color: string }> = {
-  active: { background: colors.primarySoft, color: colors.primaryDark },
-  done: { background: colors.primaryDark, color: colors.white },
+  active: { background: colors.primarySoft, color: colors.primary },
+  done: { background: colors.primary, color: colors.white },
   ended: { background: colors.hairline, color: colors.muted },
+  cancelled: { background: colors.dangerSoft, color: colors.danger },
 }
 
-/** Small rounded status chip: icon plus label, colored by how far along the order is. */
 export function StatusPill({ icon, label, tone }: { icon: IconName; label: string; tone: Tone }) {
   const face = FACE[tone]
   return (

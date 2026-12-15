@@ -48,6 +48,7 @@ export function Screen({
   const body = scroll ? (
     <ScrollView
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       refreshControl={
         refresh ? (
           <RefreshControl
@@ -59,8 +60,7 @@ export function Screen({
       }
       contentContainerStyle={{
         paddingHorizontal: space[24],
-        // The footer brings its own spacing, so the scroll area adds none above it.
-        paddingBottom: tab || footer ? 0 : space[24],
+        paddingBottom: space[24],
         paddingTop: header ? 0 : space[16],
         flexGrow: 1,
       }}
@@ -74,7 +74,7 @@ export function Screen({
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.paper, paddingTop: topInset }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       {header ? (
         <View
