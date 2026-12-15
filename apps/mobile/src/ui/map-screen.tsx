@@ -88,6 +88,7 @@ export function MapScreen({
   center,
   onCenter,
   onUserMove,
+  onUserDragStart,
   pin = false,
   pinIcon = 'packageOpen',
   markers = [],
@@ -110,6 +111,8 @@ export function MapScreen({
   onCenter?: (point: MapPoint) => void
   // Called with the new center only when the user dragged the map, not for programmatic moves.
   onUserMove?: (point: MapPoint) => void
+  // Fired once when the user starts dragging the map (so pending pin lookups can be cancelled).
+  onUserDragStart?: () => void
   pin?: boolean
   pinIcon?: DuotoneName
   // Every marker uses the standard badge-and-stem look, so an icon is required.
@@ -218,10 +221,10 @@ export function MapScreen({
             attributionPosition={{ bottom: fitBottom + space[8], right: space[8] }}
             onDidFinishLoadingMap={() => setMapReady(true)}
             onCameraChanged={(state) => {
-              if (state.gestures.isGestureActive) {
-                dragged.current = true
-                if (pin) raisePin()
-              }
+              if (!state.gestures.isGestureActive) return
+              if (!dragged.current) onUserDragStart?.()
+              dragged.current = true
+              if (pin) raisePin()
             }}
             onMapIdle={(state) => {
               if (pin) settlePin()

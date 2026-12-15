@@ -48,6 +48,7 @@ import {
 type Step = 'pickup' | 'dropoff' | 'price'
 
 const RECENTS_ON_SHEET = 3
+const PIN_SETTLE_MS = 1000
 
 function sameSpot(a: { lat: number; lng: number }, b: { lat: number; lng: number }): boolean {
   return Math.abs(a.lat - b.lat) < 0.00005 && Math.abs(a.lng - b.lng) < 0.00005
@@ -95,9 +96,18 @@ export default function SendHome() {
   const [dropoffConfirmed, setDropoffConfirmed] = useState(false)
   // Place found under the pin on the pickup step, waiting for the user to tap Use.
   const [pinPlace, setPinPlace] = useState<TripPoint | null>(null)
+  // True once the map has settled after a drag; cleared when dragging starts again.
+  const [pinSettled, setPinSettled] = useState(false)
   const located = useRef(false)
   // Bumped whenever the drop-off is set another way, so a slow pin lookup cannot overwrite it.
   const pinLookup = useRef(0)
+  const pinTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (pinTimer.current) clearTimeout(pinTimer.current)
+    }
+  }, [])
 
   const step: Step = !pickup ? 'pickup' : !dropoff || !dropoffConfirmed ? 'dropoff' : 'price'
   const target: TripTarget = step === 'pickup' ? 'pickup' : 'dropoff'
@@ -220,18 +230,51 @@ export default function SendHome() {
   const home = saved.find((place) => place.label.toLowerCase() === 'home')
   const work = saved.find((place) => place.label.toLowerCase() === 'work')
 
+  function clearPinTimer() {
+    if (pinTimer.current) {
+      clearTimeout(pinTimer.current)
+      pinTimer.current = null
+    }
+  }
+
+  // Cancels a pending or in-flight reverse lookup (e.g. the user started dragging again).
+  function cancelPinLookup() {
+    clearPinTimer()
+    pinLookup.current += 1
+    if (step === 'pickup') {
+      setPinPlace(null)
+      setPinSettled(false)
+    }
+  }
+
   function assign(target: TripTarget, point: TripPoint) {
+    clearPinTimer()
     pinLookup.current += 1
     setPinPlace(null)
+    setPinSettled(false)
     if (target === 'pickup') setPickup(point)
     else setDropoff(point)
   }
 
   // Moving the pin finds the place under it. On the pickup step the name goes in the
   // search box and waits for Use; on the drop-off step it becomes the drop-off directly.
+  // Debounced so brief mid-pan idle pauses do not trigger reverse geocoding. Starting a
+  // new drag cancels the wait and any in-flight request.
+  function scheduleFollowPin(point: MapPoint) {
+    if (step === 'pickup') {
+      setPinPlace(null)
+      setPinSettled(true)
+    }
+    pinLookup.current += 1
+    clearPinTimer()
+    pinTimer.current = setTimeout(() => {
+      pinTimer.current = null
+      void followPin(point)
+    }, PIN_SETTLE_MS)
+  }
+
   async function followPin(point: MapPoint) {
     const lookup = ++pinLookup.current
-    if (step === 'pickup') setPinPlace(null)
     try {
       const text = (await reversePlace(point.lat, point.lng)) ?? 'Pinned location'
       if (lookup !== pinLookup.current) return
@@ -330,7 +373,8 @@ export default function SendHome() {
       pinIcon={step === 'pickup' ? 'package' : 'packageOpen'}
       center={center}
       onCenter={setCenter}
-      onUserMove={step !== 'price' ? (point) => void followPin(point) : undefined}
+      onUserMove={step !== 'price' ? scheduleFollowPin : undefined}
+      onUserDragStart={step !== 'price' ? cancelPinLookup : undefined}
       markers={mapMarkers}
       fit={step === 'price' && pickup && dropoff ? [pickup, dropoff] : undefined}
       sheet={
@@ -349,17 +393,17 @@ export default function SendHome() {
           <>
             <View style={{ flex: 1 }}>
               <Stack space={8}>
+                {step === 'pickup' && (pinSettled || pinPlace) ? (
+                  <View style={{ paddingBottom: 8 }}>
+                    <Button label="Use" disabled={!pinPlace} onPress={takePinPlace} />
+                  </View>
+                ) : null}
                 {step === 'pickup' ? (
-                  <>
-                    <View style={{ paddingBottom: 8 }}>
-                      <Button label="Use" disabled={!pinPlace} onPress={takePinPlace} />
-                    </View>
-                    <ListRow
-                      icon="navigation"
-                      label="Current location"
-                      onPress={() => void chooseCurrent()}
-                    />
-                  </>
+                  <ListRow
+                    icon="navigation"
+                    label="Current location"
+                    onPress={() => void chooseCurrent()}
+                  />
                 ) : null}
                 {home ? (
                   <ListRow icon="home" label="Home" onPress={() => chooseSaved(target, home)} />
