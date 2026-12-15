@@ -1,7 +1,8 @@
 import * as SplashScreen from 'expo-splash-screen'
 import { useEffect, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet } from 'react-native'
 import Animated, {
+  cancelAnimation,
   Easing,
   runOnJS,
   useAnimatedProps,
@@ -26,77 +27,88 @@ const ART_WIDTH = 529
 const ART_HEIGHT = 500
 const LOGO_SIZE = 80
 const STROKE_WIDTH = 12
-// Room around the artwork so the stroke is not clipped where the shape touches the edges.
 const PAD = STROKE_WIDTH
 const SCALE = LOGO_SIZE / ART_WIDTH
 const SVG_WIDTH = (ART_WIDTH + PAD * 2) * SCALE
 const SVG_HEIGHT = (ART_HEIGHT + PAD * 2) * SCALE
 const VIEWBOX = `${-PAD} ${-PAD} ${ART_WIDTH + PAD * 2} ${ART_HEIGHT + PAD * 2}`
-// The cutout sits off-center, so it grows from its own middle rather than the frame's.
 const INNER_ORIGIN = `${(285 + PAD) * SCALE}px ${(222 + PAD) * SCALE}px`
-// Measured length of OUTER_PATH, so the easing curve maps onto the whole trace.
-const PATH_LENGTH = 1625
+/** Measured length of OUTER_PATH — must match so the tip never jumps or stalls. */
+const PATH_LENGTH = 1624
 
-const STROKE_MS = 1500
-const FILL_MS = 620
-const INNER_MS = 620
-const WORDMARK_MS = 520
-const HOLD_MS = 1000
-const EXIT_MS = 100
-// Each phase starts before the previous one ends, so the sequence never stalls.
-const FILL_DELAY = STROKE_MS * 0.72
-const INNER_DELAY = FILL_DELAY + 140
-const WORDMARK_DELAY = FILL_DELAY + FILL_MS * 0.75
+const STROKE_MS = 1400
+const FILL_MS = 480
+const INNER_MS = 480
+const WORDMARK_MS = 480
+const HOLD_MS = 900
+const EXIT_MS = 320
+const FILL_DELAY = STROKE_MS
+const INNER_DELAY = STROKE_MS + 40
+const WORDMARK_DELAY = STROKE_MS + 200
+// Mount the app after the bloom finishes so Mapbox can't steal frames mid-fill.
+const REVEAL_AT = WORDMARK_DELAY + WORDMARK_MS
 const BG = '#005C29'
 const SHELL = '#39FF64'
 
-const glide = Easing.bezier(0.65, 0, 0.35, 1)
 const settle = Easing.bezier(0.22, 1, 0.36, 1)
 
 type Props = {
   ready: boolean
+  /** Fires once the intro bloom is done so the app tree can mount under the splash. */
+  onReveal?: () => void
   onFinish: () => void
 }
 
 /**
- * Stroke Draw & Fill Bloom splash: traces the neon outer shell, blooms the fill,
- * grows the inner cutout, then reveals the Orida wordmark at the bottom.
- * Stays up until both the intro sequence and app hydration are done.
+ * Stroke Draw & Fill Bloom splash: traces the neon outer shell at constant speed,
+ * then blooms the fill / cutout / wordmark via native view opacity (not SVG props).
  */
-export function AnimatedSplash({ ready, onFinish }: Props) {
+export function AnimatedSplash({ ready, onReveal, onFinish }: Props) {
   const insets = useSafeAreaInsets()
   const [started, setStarted] = useState(false)
   const [animationDone, setAnimationDone] = useState(false)
   const exiting = useRef(false)
   const nativeHidden = useRef(false)
+  const onRevealRef = useRef(onReveal)
+  onRevealRef.current = onReveal
 
-  const dashOffset = useSharedValue(PATH_LENGTH)
-  const fillOpacity = useSharedValue(0)
-  const innerScale = useSharedValue(0.7)
+  const drawn = useSharedValue(0)
+  const fillProgress = useSharedValue(0)
+  const innerScale = useSharedValue(0.72)
   const innerOpacity = useSharedValue(0)
   const wordmarkOpacity = useSharedValue(0)
-  const wordmarkY = useSharedValue(12)
+  const wordmarkY = useSharedValue(10)
   const overlayOpacity = useSharedValue(1)
   const logoScale = useSharedValue(1)
 
-  // Wait for the native splash to be gone, so no opening frames play behind it.
   const hideNative = () => {
     if (nativeHidden.current) return
     nativeHidden.current = true
-    void SplashScreen.hideAsync()
-      .catch(() => undefined)
-      .finally(() => setStarted(true))
+    setStarted(true)
+    void SplashScreen.hideAsync().catch(() => undefined)
   }
 
   useEffect(() => {
     if (!started) return
-    dashOffset.value = withTiming(0, { duration: STROKE_MS, easing: glide })
-    fillOpacity.value = withDelay(FILL_DELAY, withTiming(1, { duration: FILL_MS, easing: glide }))
+
+    drawn.value = withTiming(PATH_LENGTH, {
+      duration: STROKE_MS,
+      easing: Easing.linear,
+    })
+
+    // Native view opacity/scale — smoother than animating SVG fillOpacity.
+    fillProgress.value = withDelay(
+      FILL_DELAY,
+      withTiming(1, { duration: FILL_MS, easing: settle }),
+    )
     innerOpacity.value = withDelay(
       INNER_DELAY,
-      withTiming(1, { duration: INNER_MS * 0.6, easing: Easing.out(Easing.quad) }),
+      withTiming(1, { duration: INNER_MS * 0.55, easing: Easing.out(Easing.quad) }),
     )
-    innerScale.value = withDelay(INNER_DELAY, withTiming(1, { duration: INNER_MS, easing: settle }))
+    innerScale.value = withDelay(
+      INNER_DELAY,
+      withTiming(1, { duration: INNER_MS, easing: settle }),
+    )
     wordmarkOpacity.value = withDelay(
       WORDMARK_DELAY,
       withTiming(1, { duration: WORDMARK_MS, easing: Easing.out(Easing.quad) }),
@@ -106,28 +118,38 @@ export function AnimatedSplash({ ready, onFinish }: Props) {
       withTiming(0, { duration: WORDMARK_MS, easing: settle }),
     )
 
-    const timer = setTimeout(
+    const revealTimer = setTimeout(() => onRevealRef.current?.(), REVEAL_AT)
+    const doneTimer = setTimeout(
       () => setAnimationDone(true),
-      WORDMARK_DELAY + WORDMARK_MS + HOLD_MS,
+      REVEAL_AT + HOLD_MS,
     )
-    return () => clearTimeout(timer)
-  }, [started, dashOffset, fillOpacity, innerScale, innerOpacity, wordmarkOpacity, wordmarkY])
+    return () => {
+      clearTimeout(revealTimer)
+      clearTimeout(doneTimer)
+      cancelAnimation(drawn)
+      cancelAnimation(fillProgress)
+      cancelAnimation(innerScale)
+      cancelAnimation(innerOpacity)
+      cancelAnimation(wordmarkOpacity)
+      cancelAnimation(wordmarkY)
+    }
+  }, [started, drawn, fillProgress, innerScale, innerOpacity, wordmarkOpacity, wordmarkY])
 
   useEffect(() => {
     if (!animationDone || !ready || exiting.current) return
     exiting.current = true
-    logoScale.value = withTiming(1.06, { duration: EXIT_MS, easing: glide })
-    overlayOpacity.value = withTiming(0, { duration: EXIT_MS, easing: glide }, (finished) => {
-      if (finished) runOnJS(onFinish)()
-    })
+    logoScale.value = withTiming(1.04, { duration: EXIT_MS, easing: settle })
+    overlayOpacity.value = withTiming(
+      0,
+      { duration: EXIT_MS, easing: Easing.in(Easing.quad) },
+      (finished) => {
+        if (finished) runOnJS(onFinish)()
+      },
+    )
   }, [animationDone, ready, logoScale, overlayOpacity, onFinish])
 
   const shellStrokeProps = useAnimatedProps(() => ({
-    strokeDashoffset: dashOffset.value,
-  }))
-
-  const shellFillProps = useAnimatedProps(() => ({
-    fillOpacity: fillOpacity.value,
+    strokeDashoffset: PATH_LENGTH - drawn.value,
   }))
 
   const overlayStyle = useAnimatedStyle(() => ({
@@ -136,6 +158,11 @@ export function AnimatedSplash({ ready, onFinish }: Props) {
 
   const logoStyle = useAnimatedStyle(() => ({
     transform: [{ scale: logoScale.value }],
+  }))
+
+  const fillStyle = useAnimatedStyle(() => ({
+    opacity: fillProgress.value,
+    transform: [{ scale: 0.94 + fillProgress.value * 0.06 }],
   }))
 
   const innerStyle = useAnimatedStyle(() => ({
@@ -155,8 +182,26 @@ export function AnimatedSplash({ ready, onFinish }: Props) {
       style={[styles.overlay, overlayStyle]}
     >
       <Animated.View style={[styles.logoFrame, logoStyle]}>
-        <Svg width={SVG_WIDTH} height={SVG_HEIGHT} viewBox={VIEWBOX}>
-          <AnimatedPath d={OUTER_PATH} fill={SHELL} animatedProps={shellFillProps} />
+        {/* Fill bloom on a native layer so opacity runs on the UI thread. */}
+        <Animated.View style={[styles.layer, fillStyle]}>
+          <Svg width={SVG_WIDTH} height={SVG_HEIGHT} viewBox={VIEWBOX}>
+            <Path d={OUTER_PATH} fill={SHELL} />
+          </Svg>
+        </Animated.View>
+
+        <Animated.View style={[styles.innerLayer, innerStyle]}>
+          <Svg width={SVG_WIDTH} height={SVG_HEIGHT} viewBox={VIEWBOX}>
+            <Path d={INNER_PATH} fill={BG} />
+          </Svg>
+        </Animated.View>
+
+        {/* Stroke sits on top; only dash offset is animated via SVG props. */}
+        <Svg
+          width={SVG_WIDTH}
+          height={SVG_HEIGHT}
+          viewBox={VIEWBOX}
+          style={StyleSheet.absoluteFill}
+        >
           <AnimatedPath
             d={OUTER_PATH}
             fill="none"
@@ -164,26 +209,21 @@ export function AnimatedSplash({ ready, onFinish }: Props) {
             strokeWidth={STROKE_WIDTH}
             strokeLinecap="round"
             strokeLinejoin="round"
-            strokeDasharray={[PATH_LENGTH, PATH_LENGTH]}
+            strokeDasharray={`${PATH_LENGTH} ${PATH_LENGTH}`}
             animatedProps={shellStrokeProps}
           />
         </Svg>
-        <Animated.View style={[styles.innerLayer, innerStyle]}>
-          <Svg width={SVG_WIDTH} height={SVG_HEIGHT} viewBox={VIEWBOX}>
-            <Path d={INNER_PATH} fill={BG} />
-          </Svg>
-        </Animated.View>
       </Animated.View>
 
-      <View style={[styles.wordmarkRow, { bottom: insets.bottom + space[32] }]}>
-        {/* Remounted once fonts are in, so it is measured with Outfit and never clipped. */}
-        <Animated.Text
-          key={ready ? 'ready' : 'loading'}
-          style={[styles.wordmark, { fontFamily: fonts.semibold }, wordmarkStyle]}
-        >
-          Orida
-        </Animated.Text>
-      </View>
+      <Animated.Text
+        style={[
+          styles.wordmark,
+          { bottom: insets.bottom + space[32], fontFamily: fonts.semibold },
+          wordmarkStyle,
+        ]}
+      >
+        Orida
+      </Animated.Text>
     </Animated.View>
   )
 }
@@ -200,20 +240,19 @@ const styles = StyleSheet.create({
     width: SVG_WIDTH,
     height: SVG_HEIGHT,
   },
+  layer: {
+    ...StyleSheet.absoluteFill,
+  },
   innerLayer: {
     ...StyleSheet.absoluteFill,
     transformOrigin: INNER_ORIGIN,
   },
-  wordmarkRow: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-  },
   wordmark: {
+    position: 'absolute',
+    alignSelf: 'center',
     color: '#FFFFFF',
     fontSize: 22,
     lineHeight: 30,
     letterSpacing: 0.6,
-    textAlign: 'center',
   },
 })

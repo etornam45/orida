@@ -39,6 +39,8 @@ export default function RootLayout() {
   })
   const fontsReady = fontsLoaded || Boolean(fontError)
   const [splashVisible, setSplashVisible] = useState(true)
+  // Keep the router/map unmounted during the stroke so the draw stays on the UI thread.
+  const [appMounted, setAppMounted] = useState(false)
   const hydrated = useSession((state) => state.hydrated)
   const modeHydrated = useMode((state) => state.hydrated)
   const appReady = hydrated && modeHydrated && fontsReady
@@ -49,7 +51,7 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <StatusBar style={splashVisible ? 'light' : 'dark'} />
           <Bridges />
-          {fontsReady ? (
+          {fontsReady && appMounted ? (
             <Stack
               screenOptions={{
                 headerShown: false,
@@ -61,7 +63,11 @@ export default function RootLayout() {
           ) : null}
           <Toaster />
           {splashVisible ? (
-            <AnimatedSplash ready={appReady} onFinish={() => setSplashVisible(false)} />
+            <AnimatedSplash
+              ready={appReady}
+              onReveal={() => setAppMounted(true)}
+              onFinish={() => setSplashVisible(false)}
+            />
           ) : null}
         </QueryClientProvider>
       </GestureHandlerRootView>
