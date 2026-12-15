@@ -5,8 +5,8 @@ import { errorText, updateMe } from '@/lib/api'
 import { queryKeys } from '@/lib/query'
 import { useSession } from '@/lib/session'
 import { useMe } from '@/lib/use-data'
+import { Button, FormArt, Option, Screen, Stack, Text, TextField, toast } from '@/ui'
 import { profile } from '@/ui/illustrations'
-import { Button, FormArt, Option, Screen, Stack, Text, TextField } from '@/ui'
 
 export default function RegisterScreen() {
   const session = useSession((state) => state.session)
@@ -14,7 +14,6 @@ export default function RegisterScreen() {
   const client = useQueryClient()
   const [name, setName] = useState(me.data?.fullName ?? '')
   const [language, setLanguage] = useState<'en' | 'tw'>(me.data?.language === 'tw' ? 'tw' : 'en')
-  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (me.data?.language === 'tw' || me.data?.language === 'en') setLanguage(me.data.language)
@@ -23,10 +22,11 @@ export default function RegisterScreen() {
   const save = useMutation({
     mutationFn: () => updateMe({ fullName: name.trim(), language }),
     onSuccess: async () => {
+      toast.success('Profile saved')
       await client.invalidateQueries({ queryKey: queryKeys.me })
       router.replace('/')
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   if (!session) return <Redirect href="/(auth)/phone" />
@@ -52,7 +52,6 @@ export default function RegisterScreen() {
           placeholder="Benjamin Etornam"
           autoComplete="name"
           textContentType="name"
-          error={error}
         />
         <Stack space={8}>
           <Option

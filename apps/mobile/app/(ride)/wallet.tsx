@@ -12,7 +12,6 @@ import { SwitchModeButton } from '@/lib/home-mode-switch'
 import { queryKeys } from '@/lib/query'
 import { readMomo, saveMomo } from '@/lib/session'
 import { useMe } from '@/lib/use-data'
-import { pay } from '@/ui/illustrations'
 import {
   Button,
   FormArt,
@@ -24,7 +23,9 @@ import {
   Stack,
   Text,
   TextField,
+  toast,
 } from '@/ui'
+import { pay } from '@/ui/illustrations'
 
 const labels: Record<MomoNetwork, string> = { mtn: 'MTN', telecel: 'Telecel', at: 'AT' }
 
@@ -36,8 +37,6 @@ export default function WalletScreen() {
   const [amount, setAmount] = useState('')
   const [network, setNetwork] = useState<MomoNetwork>(me.data?.momoNetwork ?? 'mtn')
   const [number, setNumber] = useState(localPhone(me.data?.phone))
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
   // The top-up the rider has approved on their phone and is still settling.
   const [pendingTopup, setPendingTopup] = useState<string | null>(null)
 
@@ -58,13 +57,12 @@ export default function WalletScreen() {
     if (settled.status === 'succeeded') {
       setPendingTopup(null)
       setAmount('')
-      setNotice(null)
+      toast.success('Wallet topped up')
       void client.invalidateQueries({ queryKey: queryKeys.wallet })
       void client.invalidateQueries({ queryKey: queryKeys.ledger })
     } else if (settled.status === 'failed' || settled.status === 'expired') {
       setPendingTopup(null)
-      setNotice(null)
-      setError(settled.failureReason ?? 'Top up failed')
+      toast.error(settled.failureReason ?? 'Top up failed')
     }
   }, [client, pendingTopup, settled])
 
@@ -105,14 +103,14 @@ export default function WalletScreen() {
       return { topupId: result.topupId, networkSaved }
     },
     onSuccess: ({ topupId, networkSaved }) => {
-      setNotice(
+      toast.info(
         networkSaved
           ? 'Approve the payment on your phone. Your balance updates once it is confirmed.'
           : "Approve the payment on your phone. We couldn't save your network choice, so you may need to pick it again next time.",
       )
       setPendingTopup(topupId)
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
   const waiting = pendingTopup != null
 
@@ -124,8 +122,6 @@ export default function WalletScreen() {
         <Button
           label={waiting ? 'Waiting for approval' : 'Top up'}
           onPress={() => {
-            setError(null)
-            setNotice(null)
             topup.mutate()
           }}
           disabled={topup.isPending || waiting}
@@ -147,18 +143,12 @@ export default function WalletScreen() {
           <PriceSkeleton />
         )}
         <FormArt xml={pay} />
-        {notice ? (
-          <Text variant="caption" tone="muted">
-            {notice}
-          </Text>
-        ) : null}
         <TextField
           label="Amount"
           value={amount}
           onChangeText={setAmount}
           keyboardType="decimal-pad"
           placeholder="20.00"
-          error={error}
         />
         <Text variant="caption" tone="muted" style={{ fontWeight: '500' }}>
           Network

@@ -1,5 +1,6 @@
 import { formatGhs } from '@orida/shared'
 import { Pressable, View } from 'react-native'
+import { type IconName, Icon } from './icon'
 import { Text } from './text'
 import { colors } from './theme'
 
@@ -29,7 +30,7 @@ export function PriceCounter({
     <View style={{ alignItems: 'center', gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <CounterButton
-          label="−"
+          icon="minus"
           accessibilityLabel="Lower price"
           disabled={value <= min}
           background={onSoft ? colors.primary : undefined}
@@ -39,39 +40,46 @@ export function PriceCounter({
           {formatGhs(value)}
         </Text>
         <CounterButton
-          label="+"
+          icon="plus"
           accessibilityLabel="Raise price"
           disabled={value >= max}
           background={onSoft ? colors.primary : undefined}
           onPress={() => onChange(clamp(value + PRICE_STEP_PESEWAS))}
         />
       </View>
-      {value !== suggested ? (
+      {value === suggested ? (
+        <Text variant="caption" tone="muted" style={{ fontWeight: '500' }}>
+          Suggested price
+        </Text>
+      ) : (
         <Pressable accessibilityRole="button" onPress={() => onChange(suggested)}>
           <Text variant="caption" tone="primary" style={{ fontWeight: '500' }}>
             {`${resetLabel} ${formatGhs(suggested)}`}
           </Text>
         </Pressable>
-      ) : null}
+      )}
     </View>
   )
 }
 
 export function CounterButton({
-  label,
+  icon,
   accessibilityLabel,
   disabled,
   onPress,
   size = 56,
   background,
 }: {
-  label: string
+  icon: IconName
   accessibilityLabel: string
   disabled: boolean
   onPress: () => void
   size?: number
   background?: string
 }) {
+  const onPrimary = background === colors.primary
+  const glyphColor = disabled ? colors.muted : onPrimary ? colors.paper : colors.ink
+  const glyphSize = size > 48 ? 24 : 18
   return (
     <Pressable
       accessibilityRole="button"
@@ -88,13 +96,7 @@ export function CounterButton({
         backgroundColor: disabled ? colors.hairline : (background ?? colors.primarySoft),
       }}
     >
-      <Text
-        variant={size > 48 ? 'display' : 'title'}
-        tone={disabled ? 'muted' : 'primary'}
-        style={{ fontWeight: '500' }}
-      >
-        {label}
-      </Text>
+      <Icon name={icon} color={glyphColor} size={glyphSize} />
     </Pressable>
   )
 }
@@ -125,7 +127,7 @@ export function Stepper({
       </Text>
       <CounterButton
         size={40}
-        label="−"
+        icon="minus"
         accessibilityLabel={`Lower ${label}`}
         disabled={value <= min}
         onPress={() => onChange(clamp(value - step))}
@@ -135,7 +137,7 @@ export function Stepper({
       </Text>
       <CounterButton
         size={40}
-        label="+"
+        icon="plus"
         accessibilityLabel={`Raise ${label}`}
         disabled={value >= max}
         onPress={() => onChange(clamp(value + step))}

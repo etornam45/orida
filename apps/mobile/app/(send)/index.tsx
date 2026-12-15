@@ -42,6 +42,7 @@ import {
   Stack,
   Text,
   TextField,
+  toast,
 } from '@/ui'
 
 type Step = 'pickup' | 'dropoff' | 'price'
@@ -91,7 +92,6 @@ export default function SendHome() {
   const [price, setPrice] = useState<number | null>(null)
   const [phone, setPhone] = useState('')
   const [packageNote, setPackageNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const [dropoffConfirmed, setDropoffConfirmed] = useState(false)
   // Place found under the pin on the pickup step, waiting for the user to tap Use.
   const [pinPlace, setPinPlace] = useState<TripPoint | null>(null)
@@ -142,6 +142,10 @@ export default function SendHome() {
   useEffect(() => {
     if (quote.data) setPrice(quote.data.price.suggested)
   }, [quote.data])
+
+  useEffect(() => {
+    if (quote.error) toast.error(errorText(quote.error))
+  }, [quote.error])
 
   const request = useMutation({
     mutationFn: async () => {
@@ -201,9 +205,10 @@ export default function SendHome() {
       setPrice(null)
       setPhone('')
       setPackageNote('')
+      toast.success('Request sent')
       router.replace({ pathname: '/order/[id]', params: { id: order.id } })
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   const saved = places.data ?? []
@@ -216,7 +221,6 @@ export default function SendHome() {
   const work = saved.find((place) => place.label.toLowerCase() === 'work')
 
   function assign(target: TripTarget, point: TripPoint) {
-    setError(null)
     pinLookup.current += 1
     setPinPlace(null)
     if (target === 'pickup') setPickup(point)
@@ -227,7 +231,6 @@ export default function SendHome() {
   // search box and waits for Use; on the drop-off step it becomes the drop-off directly.
   async function followPin(point: MapPoint) {
     const lookup = ++pinLookup.current
-    setError(null)
     if (step === 'pickup') setPinPlace(null)
     try {
       const text = (await reversePlace(point.lat, point.lng)) ?? 'Pinned location'
@@ -236,7 +239,7 @@ export default function SendHome() {
       if (step === 'pickup') setPinPlace(found)
       else setDropoff(found)
     } catch (cause) {
-      if (lookup === pinLookup.current) setError(errorText(cause))
+      if (lookup === pinLookup.current) toast.error(errorText(cause))
     }
   }
 
@@ -245,7 +248,6 @@ export default function SendHome() {
   }
 
   async function chooseCurrent() {
-    setError(null)
     const point = (await currentPoint().catch(() => null)) ?? center
     // Assign immediately so a slow GPS or reverse lookup never looks like a dead tap.
     // Home / Work / recents already do this; reverse only refines the label.
@@ -291,7 +293,6 @@ export default function SendHome() {
   }
 
   function submit() {
-    setError(null)
     if (!me.data?.fullName) {
       router.replace('/(auth)/register')
       return
@@ -315,16 +316,14 @@ export default function SendHome() {
       onBack={
         step === 'dropoff'
           ? () => {
-            setError(null)
-            clearPickup()
-          }
+              clearPickup()
+            }
           : step === 'price'
             ? () => {
-              setError(null)
-              setDropoffConfirmed(false)
-              // The price step frames the whole trip; put the pin back on the drop-off.
-              if (dropoff) setCenter(dropoff)
-            }
+                setDropoffConfirmed(false)
+                // The price step frames the whole trip; put the pin back on the drop-off.
+                if (dropoff) setCenter(dropoff)
+              }
             : undefined
       }
       pin={step !== 'price'}
@@ -418,49 +417,29 @@ export default function SendHome() {
       sheetSnapToken={step}
       sheetFooter={
         step === 'dropoff' ? (
-          <Stack space={8}>
-            {error ? (
-              <Text variant="caption" tone="danger">
-                {error}
-              </Text>
-            ) : null}
-            <Button label="Next" onPress={() => setDropoffConfirmed(true)} disabled={!dropoff} />
-          </Stack>
+          <Button label="Next" onPress={() => setDropoffConfirmed(true)} disabled={!dropoff} />
         ) : step === 'price' ? (
-          <Stack space={8}>
-            {error || quote.error ? (
-              <Text variant="caption" tone="danger">
-                {error ?? errorText(quote.error)}
-              </Text>
-            ) : null}
-            <Button
-              label="Request"
-              onPress={submit}
-              disabled={request.isPending || !quote.data}
-            />
-          </Stack>
+          <Button label="Request" onPress={submit} disabled={request.isPending || !quote.data} />
         ) : undefined
       }
       sheetHeader={
         step === 'price' ? (
           <Text variant="title" align="center" style={{ fontWeight: '700' }}>
-            Choose your price
+            Delivery price
           </Text>
+        ) : step === 'dropoff' && pickup ? (
+          <RouteSearch
+            from={pickup.text}
+            onPressFrom={clearPickup}
+            to={dropoff?.text}
+            toPlaceholder="Where to?"
+            onPressTo={() => openSearch('dropoff')}
+          />
         ) : (
-          step === 'dropoff' && pickup ? (
-            <RouteSearch
-              from={pickup.text}
-              onPressFrom={clearPickup}
-              to={dropoff?.text}
-              toPlaceholder="Where to?"
-              onPressTo={() => openSearch('dropoff')}
-            />
-          ) : (
-            <SearchButton
-              label={pinPlace?.text ?? 'Where from?'}
-              onPress={() => openSearch('pickup')}
-            />
-          )
+          <SearchButton
+            label={pinPlace?.text ?? 'Where from?'}
+            onPress={() => openSearch('pickup')}
+          />
         )
       }
     />
@@ -591,7 +570,10 @@ function WeightNotice() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <IconDuotone name="package" color={colors.primary} size={24} />
         <View style={{ flex: 1 }}>
-          <Text variant="body" style={{ fontWeight: '600' }}>{`Max weight ${MAX_PACKAGE_WEIGHT_KG} kg`}</Text>
+          <Text
+            variant="body"
+            style={{ fontWeight: '600' }}
+          >{`Max weight ${MAX_PACKAGE_WEIGHT_KG} kg`}</Text>
           <Text variant="caption" tone="muted">
             Riders cannot take heavier packages
           </Text>

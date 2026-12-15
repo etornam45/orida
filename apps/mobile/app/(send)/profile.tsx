@@ -16,23 +16,24 @@ import { SwitchModeButton } from '@/lib/home-mode-switch'
 import { queryKeys } from '@/lib/query'
 import type { SavedPlace } from '@/lib/types'
 import { useMe } from '@/lib/use-data'
-import { bike } from '@/ui/illustrations'
 import {
   Avatar,
-  portraitUri,
-  borderWidth,
   Button,
+  borderWidth,
   colors,
   Group,
   GroupItem,
   GroupRow,
   Icon,
+  portraitUri,
   Screen,
   Stack,
   StatusPill,
   Text,
   TextField,
+  toast,
 } from '@/ui'
+import { bike } from '@/ui/illustrations'
 
 const ART_HEIGHT = 60
 
@@ -107,7 +108,6 @@ export default function ProfileScreen() {
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const user = me.data
   const portrait = portraitUri(user?.fullName)
   const rider = user?.rider ?? null
@@ -119,15 +119,19 @@ export default function ProfileScreen() {
   const rename = useMutation({
     mutationFn: () => updateMe({ fullName: name.trim() || null }),
     onSuccess: async () => {
+      toast.success('Name updated')
       await refresh()
       setEditing(false)
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
   const remove = useMutation({
     mutationFn: deleteAccount,
-    onSuccess: () => router.replace('/onboarding'),
-    onError: (cause) => setError(errorText(cause)),
+    onSuccess: () => {
+      toast.success('Account deleted')
+      router.replace('/onboarding')
+    },
+    onError: (cause) => toast.error(errorText(cause)),
   })
   const places = useQuery({ queryKey: queryKeys.places, queryFn: listSavedPlaces })
   const [managing, setManaging] = useState<SavedPlace | null>(null)
@@ -136,26 +140,28 @@ export default function ProfileScreen() {
   const renamePlace = useMutation({
     mutationFn: (place: SavedPlace) => updateSavedPlace(place.id, { label: placeLabel.trim() }),
     onSuccess: async () => {
+      toast.success('Place renamed')
       await refreshPlaces()
       setManaging(null)
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
   const removePlace = useMutation({
     mutationFn: (place: SavedPlace) => deleteSavedPlace(place.id),
     onSuccess: async () => {
+      toast.success('Place removed')
       await refreshPlaces()
       setManaging(null)
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
   const signOut = useMutation({
     mutationFn: logout,
     onSuccess: () => router.replace('/onboarding'),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   function startEditing() {
-    setError(null)
     setName(user?.fullName ?? '')
     setEditing(true)
   }
@@ -277,7 +283,6 @@ export default function ProfileScreen() {
                 label={place.label}
                 value={place.landmark ?? place.addressText}
                 onPress={() => {
-                  setError(null)
                   setPlaceLabel(place.label)
                   setManaging(managing?.id === place.id ? null : place)
                 }}
@@ -364,12 +369,6 @@ export default function ProfileScreen() {
             </GroupItem>
           ) : null}
         </Group>
-
-        {error ? (
-          <Text variant="caption" tone="danger" align="center">
-            {error}
-          </Text>
-        ) : null}
       </Stack>
       <View style={{ height: 40 }} />
     </Screen>

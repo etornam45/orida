@@ -31,12 +31,13 @@ import {
   Icon,
   OrderListSkeleton,
   portraitUri,
-  radius,
   RequestCard,
+  radius,
   Screen,
   SectionLabel,
   Stack,
   Text,
+  toast,
 } from '@/ui'
 
 // Riders are not asked when they will arrive: it is worked out from how far the pickup is,
@@ -72,7 +73,6 @@ export default function RideHome() {
   const [offering, setOffering] = useState<string | null>(null)
   const [offerPrice, setOfferPrice] = useState(0)
   const [blocked, setBlocked] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   // Closest pickup first.
   const sorted = [...(requests.data ?? [])].sort((a, b) => a.pickupDistanceM - b.pickupDistanceM)
   const online = Boolean(me.data?.rider?.isOnline)
@@ -90,7 +90,6 @@ export default function RideHome() {
       return setPresence({ online: true, lat: point?.lat, lng: point?.lng })
     },
     onMutate: async (next) => {
-      setError(null)
       await client.cancelQueries({ queryKey: queryKeys.me })
       const previous = client.getQueryData<Me>(queryKeys.me)
       client.setQueryData<Me>(queryKeys.me, (current) => {
@@ -101,7 +100,6 @@ export default function RideHome() {
     },
     onSuccess: (result) => {
       setBlocked(false)
-      setError(null)
       client.setQueryData<Me>(queryKeys.me, (current) => {
         if (!current?.rider) return current
         return { ...current, rider: { ...current.rider, isOnline: result.online } }
@@ -112,7 +110,7 @@ export default function RideHome() {
       if (context?.previous) client.setQueryData(queryKeys.me, context.previous)
       if (cause instanceof ApiCallError && cause.code === 'CUSTOMER_ORDER_ACTIVE') {
         setBlocked(false)
-        setError(errorText(cause))
+        toast.error(errorText(cause))
         return
       }
       if (
@@ -121,7 +119,7 @@ export default function RideHome() {
       ) {
         setBlocked(true)
       }
-      setError(errorText(cause))
+      toast.error(errorText(cause))
     },
   })
 
@@ -140,13 +138,14 @@ export default function RideHome() {
     },
     onSuccess: async (result, order) => {
       if (result === 'offered') {
+        toast.info('Offer sent to customer')
         await client.invalidateQueries({ queryKey: queryKeys.requests })
         return
       }
       await client.invalidateQueries({ queryKey: queryKeys.orders('jobs') })
       router.push({ pathname: '/job/[id]', params: { id: order.id } })
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
   // The customer countered the rider's offer: take their price, or turn it down.
   const answerCounter = useMutation({
@@ -158,32 +157,38 @@ export default function RideHome() {
     },
     onSuccess: async (took, { order }) => {
       await client.invalidateQueries({ queryKey: queryKeys.requests })
-      if (!took) return
+      if (!took) {
+        toast.success('Counter declined')
+        return
+      }
       await client.invalidateQueries({ queryKey: queryKeys.orders('jobs') })
       router.push({ pathname: '/job/[id]', params: { id: order.id } })
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
   // The rider changes their mind about an offer the customer has not answered yet.
   const withdraw = useMutation({
     mutationFn: async (order: AvailableOrder) => {
       if (order.pendingOfferId) await withdrawOffer(order.id, order.pendingOfferId)
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.requests }),
-    onError: (cause) => setError(errorText(cause)),
+    onSuccess: () => {
+      toast.success('Offer withdrawn')
+      void client.invalidateQueries({ queryKey: queryKeys.requests })
+    },
+    onError: (cause) => toast.error(errorText(cause)),
   })
   const offer = useMutation({
     mutationFn: (order: AvailableOrder) =>
       createOffer(order.id, { price: offerPrice, etaMinutes: etaFor(order) }),
     onSuccess: async () => {
+      toast.success('Offer sent')
       setOffering(null)
       await client.invalidateQueries({ queryKey: queryKeys.requests })
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   function startOffer(order: AvailableOrder) {
-    setError(null)
     setOfferPrice(order.price.proposed)
     setOffering(order.id)
   }
@@ -245,11 +250,7 @@ export default function RideHome() {
                   : 'Offline'}
             </Text>
             {cannotCover ? (
-              <Button
-                label="Top up"
-                small
-                onPress={() => router.push('/(ride)/wallet')}
-              />
+              <Button label="Top up" small onPress={() => router.push('/(ride)/wallet')} />
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 {presence.isPending ? (
@@ -296,12 +297,6 @@ export default function RideHome() {
           {locationDenied ? (
             <Text variant="caption" tone="danger">
               Location is off. Customers cannot see you on the map until you turn it on in Settings.
-            </Text>
-          ) : null}
-
-          {error ? (
-            <Text variant="caption" tone="danger">
-              {error}
             </Text>
           ) : null}
         </View>
@@ -354,19 +349,15 @@ export default function RideHome() {
                 accepting={busyId === item.id && !offer.isPending}
                 sending={offer.isPending && busyId === item.id}
                 onAccept={() => {
-                  setError(null)
                   accept.mutate(item)
                 }}
                 onAcceptCounter={() => {
-                  setError(null)
                   answerCounter.mutate({ order: item, take: true })
                 }}
                 onDeclineCounter={() => {
-                  setError(null)
                   answerCounter.mutate({ order: item, take: false })
                 }}
                 onWithdraw={() => {
-                  setError(null)
                   withdraw.mutate(item)
                 }}
                 onStartOffer={() => startOffer(item)}

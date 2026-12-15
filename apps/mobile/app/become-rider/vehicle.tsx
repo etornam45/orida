@@ -3,8 +3,8 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { applyRider, errorText } from '@/lib/api'
 import { useRiderDraft } from '@/lib/live'
+import { Button, FormArt, Option, Screen, Stack, Steps, Text, TextField, toast } from '@/ui'
 import { bike } from '@/ui/illustrations'
-import { Button, FormArt, Option, Screen, Stack, Steps, Text, TextField } from '@/ui'
 
 const STEPS = ['Name', 'Bike', 'Documents'] as const
 
@@ -14,7 +14,6 @@ export default function RiderVehicle() {
   const [model, setModel] = useState(draft.makeModel)
   const [color, setColor] = useState(draft.color)
   const [box, setBox] = useState(draft.hasBox)
-  const [error, setError] = useState<string | null>(null)
   const mutation = useMutation({
     mutationFn: () =>
       applyRider({
@@ -35,7 +34,7 @@ export default function RiderVehicle() {
       })
       router.push('/become-rider/documents')
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   return (
@@ -62,7 +61,6 @@ export default function RiderVehicle() {
           onChangeText={setPlate}
           autoCapitalize="characters"
           placeholder="GT 1234-26"
-          error={error}
         />
         <TextField
           label="Make and model"

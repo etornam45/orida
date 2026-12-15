@@ -13,11 +13,13 @@ import ImageIcon from '@keyline-icons/react-native/sharp/duotone/icons/image'
 import List from '@keyline-icons/react-native/sharp/duotone/icons/list'
 import LogOut from '@keyline-icons/react-native/sharp/duotone/icons/log-out'
 import MapPin from '@keyline-icons/react-native/sharp/duotone/icons/map-pin-2'
+import Minus from '@keyline-icons/react-native/sharp/duotone/icons/minus'
 import Navigation from '@keyline-icons/react-native/sharp/duotone/icons/navigation'
 import NavigationLine from '@keyline-icons/react-native/sharp/duotone/icons/navigation-line'
 import PackageIcon from '@keyline-icons/react-native/sharp/duotone/icons/package'
 import PackageOpen from '@keyline-icons/react-native/sharp/duotone/icons/package-open'
 import Phone from '@keyline-icons/react-native/sharp/duotone/icons/phone'
+import Plus from '@keyline-icons/react-native/sharp/duotone/icons/plus'
 import Receipt from '@keyline-icons/react-native/sharp/duotone/icons/receipt'
 import Route from '@keyline-icons/react-native/sharp/duotone/icons/route'
 import Search from '@keyline-icons/react-native/sharp/duotone/icons/search'
@@ -50,6 +52,7 @@ const icons = {
   image: ImageIcon,
   list: List,
   logOut: LogOut,
+  minus: Minus,
   pin: MapPin,
   navigation: Navigation,
   navigationFilled: NavigationFill,
@@ -57,6 +60,7 @@ const icons = {
   package: PackageIcon,
   packageOpen: PackageOpen,
   phone: Phone,
+  plus: Plus,
   receipt: Receipt,
   route: Route,
   search: Search,

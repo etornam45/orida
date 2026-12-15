@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { errorText, riderCancelOrder } from '@/lib/api'
 import { queryKeys } from '@/lib/query'
-import { Button, List, ListRow, Screen, Stack, Text, TextField } from '@/ui'
+import { Button, List, ListRow, Screen, Stack, Text, TextField, toast } from '@/ui'
 
 const REASONS = [
   "Can't reach the sender",
@@ -23,7 +23,6 @@ export default function CancelJob() {
   const client = useQueryClient()
   const [reason, setReason] = useState<string | null>(null)
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
 
   const detail = note.trim()
   const ready = reason != null && (reason !== OTHER || detail.length > 0)
@@ -34,13 +33,14 @@ export default function CancelJob() {
       return riderCancelOrder(orderId, text.slice(0, MAX_REASON_LENGTH))
     },
     onSuccess: async () => {
+      toast.success('Order cancelled')
       await Promise.all([
         client.invalidateQueries({ queryKey: queryKeys.order(orderId) }),
         client.invalidateQueries({ queryKey: queryKeys.orders('jobs') }),
       ])
       router.replace('/(ride)/jobs')
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   return (
@@ -54,7 +54,6 @@ export default function CancelJob() {
             tone="danger"
             disabled={!ready || cancel.isPending}
             onPress={() => {
-              setError(null)
               cancel.mutate()
             }}
           />
@@ -88,11 +87,6 @@ export default function CancelJob() {
             placeholder={reason === OTHER ? 'Tell us why' : 'Add details (optional)'}
             returnKeyType="done"
           />
-        ) : null}
-        {error ? (
-          <Text variant="caption" tone="danger">
-            {error}
-          </Text>
         ) : null}
       </Stack>
     </Screen>

@@ -16,6 +16,7 @@ import {
   Stack,
   Text,
   TextField,
+  toast,
 } from '@/ui'
 
 const LABELS = ['Poor', 'Fair', 'Good', 'Great', 'Excellent']
@@ -83,7 +84,6 @@ export default function RateOrder() {
   const [stars, setStars] = useState(0)
   const [picked, setPicked] = useState<string[]>([])
   const [comment, setComment] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const offers = useQuery({
     queryKey: queryKeys.offers(orderId),
     enabled: Boolean(orderId),
@@ -100,8 +100,11 @@ export default function RateOrder() {
       const order = await getOrder(orderId)
       if (order.status === 'delivered') await completeOrder(orderId)
     },
-    onSuccess: () => router.replace('/(send)'),
-    onError: (cause) => setError(errorText(cause)),
+    onSuccess: () => {
+      toast.success('Thanks for your rating')
+      router.replace('/(send)')
+    },
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   function rate(value: number) {
@@ -121,21 +124,13 @@ export default function RateOrder() {
       title="Rate"
       back
       footer={
-        <Stack space={8}>
-          {error ? (
-            <Text variant="caption" tone="danger" align="center">
-              {error}
-            </Text>
-          ) : null}
-          <Button
-            label={mutation.isPending ? 'Sending' : 'Submit rating'}
-            onPress={() => {
-              setError(null)
-              mutation.mutate()
-            }}
-            disabled={stars < 1 || mutation.isPending}
-          />
-        </Stack>
+        <Button
+          label={mutation.isPending ? 'Sending' : 'Submit rating'}
+          onPress={() => {
+            mutation.mutate()
+          }}
+          disabled={stars < 1 || mutation.isPending}
+        />
       }
     >
       <Stack space={24}>

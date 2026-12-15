@@ -3,12 +3,11 @@ import { useMutation } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { errorText, formatRetry, rateLimitSeconds, requestOtp } from '@/lib/api'
+import { Button, FormArt, Screen, Stack, Text, TextField, toast } from '@/ui'
 import { smartphone } from '@/ui/illustrations'
-import { Button, FormArt, Screen, Stack, Text, TextField } from '@/ui'
 
 export default function PhoneScreen() {
   const [phone, setPhone] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const [retryAt, setRetryAt] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const secondsLeft = retryAt == null ? 0 : Math.max(0, Math.ceil((retryAt - now) / 1000))
@@ -36,22 +35,21 @@ export default function PhoneScreen() {
       const seconds = rateLimitSeconds(cause)
       if (seconds == null) {
         setRetryAt(null)
-        setError(errorText(cause))
+        toast.error(errorText(cause))
         return
       }
-      setError(null)
       setNow(Date.now())
       setRetryAt(Date.now() + seconds * 1000)
+      toast.info(`You can request another code in ${formatRetry(seconds)}.`)
     },
   })
 
   function submit() {
-    setError(null)
     try {
       const normalized = normalizePhone(phone)
       mutation.mutate(normalized)
     } catch (cause) {
-      setError(cause instanceof PhoneError ? cause.message : 'Enter a valid Ghana phone number')
+      toast.error(cause instanceof PhoneError ? cause.message : 'Enter a valid Ghana phone number')
     }
   }
 
@@ -76,11 +74,6 @@ export default function PhoneScreen() {
           autoComplete="tel"
           textContentType="telephoneNumber"
           placeholder="024 000 0000"
-          error={
-            secondsLeft > 0
-              ? `You can request another code in ${formatRetry(secondsLeft)}.`
-              : error
-          }
         />
       </Stack>
     </Screen>

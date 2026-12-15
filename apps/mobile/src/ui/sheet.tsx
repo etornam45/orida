@@ -103,7 +103,7 @@ export function Sheet({
   const snaps = {
     peek: chrome,
     half: Math.max(Math.round(windowHeight * 0.45), chrome),
-    raised: Math.max(Math.round(windowHeight * 0.53), chrome),
+    raised: Math.max(Math.round(windowHeight * 0.55), chrome),
     full: Math.round(windowHeight * 0.8),
   }
   const snapsRef = useRef(snaps)

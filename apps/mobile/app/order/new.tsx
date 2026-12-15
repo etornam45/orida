@@ -16,7 +16,17 @@ import { formatGhsInput, parseGhs } from '@/lib/format'
 import { mergePlaceResults } from '@/lib/place-search'
 import { saveDeliveryCode } from '@/lib/session'
 import type { PlaceSummary } from '@/lib/types'
-import { Button, ListRow, type MapPoint, MapScreen, Price, Stack, Text, TextField } from '@/ui'
+import {
+  Button,
+  ListRow,
+  type MapPoint,
+  MapScreen,
+  Price,
+  Stack,
+  Text,
+  TextField,
+  toast,
+} from '@/ui'
 
 function one(value: string | string[] | undefined): string {
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '')
@@ -62,7 +72,6 @@ export default function NewOrder() {
   const [price, setPrice] = useState('')
   const [phone, setPhone] = useState(one(params.receiverPhone))
   const [packageNote, setPackageNote] = useState(one(params.packageNote))
-  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setCatalogQuery(query.trim()), 300)
@@ -114,6 +123,10 @@ export default function NewOrder() {
     setPrice(formatGhsInput(next))
   }, [params.proposedPrice, price, quote.data])
 
+  useEffect(() => {
+    if (quote.error) toast.error(errorText(quote.error))
+  }, [quote.error])
+
   const create = useMutation({
     mutationFn: async () => {
       const proposed = parseGhs(price)
@@ -145,9 +158,10 @@ export default function NewOrder() {
     },
     onSuccess: async (order) => {
       await saveDeliveryCode(order.id, order.deliveryCode)
+      toast.success('Request sent')
       router.replace({ pathname: '/order/[id]', params: { id: order.id } })
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   function choosePlace(place: PlaceSummary) {
@@ -191,11 +205,6 @@ export default function NewOrder() {
               maxLength={500}
               placeholder="Note for the rider (optional)"
             />
-            {error || quote.error ? (
-              <Text variant="caption" tone="danger">
-                {error ?? errorText(quote.error)}
-              </Text>
-            ) : null}
             <Button
               label="Send"
               onPress={() => create.mutate()}
@@ -245,17 +254,11 @@ export default function NewOrder() {
                   onPress={() => setSize(option)}
                 />
               ))}
-              {error ? (
-                <Text variant="caption" tone="danger">
-                  {error}
-                </Text>
-              ) : null}
             </Stack>
           </ScrollView>
           <Button
             label="Quote"
             onPress={() => {
-              setError(null)
               setStep('price')
             }}
           />

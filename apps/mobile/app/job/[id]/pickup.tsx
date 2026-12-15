@@ -15,6 +15,7 @@ import {
   Screen,
   Stack,
   Text,
+  toast,
 } from '@/ui'
 
 export default function PickupJob() {
@@ -27,10 +28,8 @@ export default function PickupJob() {
     queryFn: () => getOrder(orderId),
   })
   const [photo, setPhoto] = useState<Photo | null>(null)
-  const [error, setError] = useState<string | null>(null)
 
   async function capture() {
-    setError(null)
     const shot = await getPhoto()
     if (shot) setPhoto(shot)
   }
@@ -42,13 +41,14 @@ export default function PickupJob() {
       await markPickup(orderId, key)
     },
     onSuccess: async () => {
+      toast.success('Pickup confirmed')
       await client.invalidateQueries({ queryKey: queryKeys.orders('jobs') })
       await client.invalidateQueries({ queryKey: queryKeys.order(orderId) })
       // Back to the job details, which now point to the drop-off.
       if (router.canGoBack()) router.back()
       else router.replace({ pathname: '/job/[id]', params: { id: orderId } })
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   const data = order.data
@@ -58,21 +58,13 @@ export default function PickupJob() {
       title="Pickup"
       back
       footer={
-        <Stack space={8}>
-          {error ? (
-            <Text variant="caption" tone="danger" align="center">
-              {error}
-            </Text>
-          ) : null}
-          <Button
-            label={mutation.isPending ? 'Saving' : 'Confirm pickup'}
-            disabled={!photo || mutation.isPending}
-            onPress={() => {
-              setError(null)
-              mutation.mutate()
-            }}
-          />
-        </Stack>
+        <Button
+          label={mutation.isPending ? 'Saving' : 'Confirm pickup'}
+          disabled={!photo || mutation.isPending}
+          onPress={() => {
+            mutation.mutate()
+          }}
+        />
       }
     >
       <Stack space={24}>

@@ -25,6 +25,7 @@ import {
   Stack,
   StatusLabel,
   Text,
+  toast,
 } from '@/ui'
 import { PRICE_STEP_PESEWAS } from '@/ui/price-counter'
 
@@ -60,7 +61,6 @@ export default function SearchingOrder() {
   const counters = open.filter((item) => item.proposedBy === 'customer')
   const [selected, setSelected] = useState<string | null>(null)
   const [counter, setCounter] = useState(0)
-  const [error, setError] = useState<string | null>(null)
   const [center, setCenter] = useState(order.data?.pickup ?? KUMASI_CENTER)
   // The offer being countered. Falls away on its own if the rider withdraws or it expires.
   const countering = pending.find((item) => item.id === selected)
@@ -81,15 +81,16 @@ export default function SearchingOrder() {
   const accept = useMutation({
     mutationFn: (offerId: string) => acceptOffer(orderId, offerId),
     onSuccess: () => router.replace({ pathname: '/order/[id]/track', params: { id: orderId } }),
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
   const counterMutation = useMutation({
     mutationFn: (offer: Offer) => counterOffer(orderId, offer.id, counter),
     onSuccess: async () => {
+      toast.success('Counter sent')
       setSelected(null)
       await client.invalidateQueries({ queryKey: queryKeys.offers(orderId) })
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   // The new asking price while the raise panel is open, otherwise null.
@@ -97,21 +98,20 @@ export default function SearchingOrder() {
   const raise = useMutation({
     mutationFn: (price: number) => raisePrice(orderId, price),
     onSuccess: async () => {
+      toast.success('Price raised')
       setRaising(null)
       await client.invalidateQueries({ queryKey: queryKeys.order(orderId) })
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   function startCounter(offer: Offer) {
-    setError(null)
     setRaising(null)
     setCounter(offer.price)
     setSelected(offer.id)
   }
 
   function startRaise(current: number) {
-    setError(null)
     setSelected(null)
     setRaising(Math.min(current + PRICE_STEP_PESEWAS, order.data?.price.max ?? current))
   }
@@ -172,7 +172,6 @@ export default function SearchingOrder() {
                 accepting={accept.isPending && accept.variables === item.id}
                 disabled={accept.isPending || counterMutation.isPending}
                 onAccept={() => {
-                  setError(null)
                   accept.mutate(item.id)
                 }}
                 onCounter={() => startCounter(item)}
@@ -283,16 +282,10 @@ export default function SearchingOrder() {
                     label="Raise price"
                     disabled={raise.isPending || raising <= order.data.price.proposed}
                     onPress={() => {
-                      setError(null)
                       raise.mutate(raising)
                     }}
                   />
                   <Button label="Keep my price" variant="quiet" onPress={() => setRaising(null)} />
-                  {error ? (
-                    <Text variant="caption" tone="danger">
-                      {error}
-                    </Text>
-                  ) : null}
                 </>
               ) : (
                 <>
@@ -337,11 +330,6 @@ export default function SearchingOrder() {
                   {searching && order.data ? (
                     <RouteCard from={order.data.pickup.text} to={order.data.dropoff.text} />
                   ) : null}
-                  {error ? (
-                    <Text variant="caption" tone="danger">
-                      {error}
-                    </Text>
-                  ) : null}
                   {searching && order.data ? (
                     <>
                       <View
@@ -384,11 +372,6 @@ export default function SearchingOrder() {
                   )}
                 </>
               )}
-              {countering && error ? (
-                <Text variant="caption" tone="danger">
-                  {error}
-                </Text>
-              ) : null}
             </Stack>
           </View>
         )

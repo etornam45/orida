@@ -1,4 +1,5 @@
 import 'react-native-gesture-handler'
+import 'react-native-reanimated'
 import '@/lib/location'
 import '@/lib/mapbox'
 
@@ -24,7 +25,7 @@ import { queryClient, queryKeys } from '@/lib/query'
 import { onRealtime, realtime } from '@/lib/realtime'
 import { useMode, useSession } from '@/lib/session'
 import { useMe } from '@/lib/use-data'
-import { colors } from '@/ui'
+import { colors, Toaster } from '@/ui'
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined)
 
@@ -52,6 +53,7 @@ export default function RootLayout() {
             <Stack.Screen name="search" options={{ presentation: 'modal' }} />
           </Stack>
         ) : null}
+        <Toaster />
       </QueryClientProvider>
     </GestureHandlerRootView>
   )

@@ -2,7 +2,6 @@ import { formatGhs, KUMASI_CENTER } from '@orida/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Linking from 'expo-linking'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useState } from 'react'
 import { View } from 'react-native'
 import { errorText, getOrder, setPickupPin } from '@/lib/api'
 import { mapsNavigateUrl } from '@/lib/format'
@@ -22,6 +21,7 @@ import {
   SheetSkeleton,
   Stack,
   Text,
+  toast,
 } from '@/ui'
 
 export default function NavigateJob() {
@@ -33,8 +33,6 @@ export default function NavigateJob() {
     queryFn: () => getOrder(orderId),
   })
   const client = useQueryClient()
-  const [pinNote, setPinNote] = useState<string | null>(null)
-  const [pinError, setPinError] = useState<string | null>(null)
   const data = order.data
   // Once the package is picked up the rider's next stop is the drop-off.
   const pickedUp = data?.status === 'in_transit'
@@ -48,10 +46,10 @@ export default function NavigateJob() {
       await setPickupPin(orderId, point.lat, point.lng)
     },
     onSuccess: async () => {
-      setPinNote('Meeting point saved')
+      toast.success('Meeting point saved')
       await client.invalidateQueries({ queryKey: queryKeys.order(orderId) })
     },
-    onError: (cause) => setPinError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   function navigate() {
@@ -177,21 +175,9 @@ export default function NavigateJob() {
                       small
                       disabled={pin.isPending}
                       onPress={() => {
-                        setPinNote(null)
-                        setPinError(null)
                         pin.mutate()
                       }}
                     />
-                    {pinNote ? (
-                      <Text variant="caption" tone="muted" align="center">
-                        {pinNote}
-                      </Text>
-                    ) : null}
-                    {pinError ? (
-                      <Text variant="caption" tone="danger" align="center">
-                        {pinError}
-                      </Text>
-                    ) : null}
                   </>
                 ) : null}
               </Stack>

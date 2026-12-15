@@ -16,7 +16,7 @@ import { mergePlaceResults } from '@/lib/place-search'
 import { queryKeys } from '@/lib/query'
 import { type RecentPlace, type TripTarget, useRecents, useTrip } from '@/lib/trip'
 import type { PlaceSummary, SavedPlace } from '@/lib/types'
-import { Icon, ListRow, RouteSearch, Screen, Stack, Text, TextField } from '@/ui'
+import { Icon, ListRow, RouteSearch, Screen, Stack, Text, TextField, toast } from '@/ui'
 
 export default function SearchModal() {
   const params = useLocalSearchParams<{ target?: string }>()
@@ -32,7 +32,6 @@ export default function SearchModal() {
   const [query, setQuery] = useState('')
   const [catalogQuery, setCatalogQuery] = useState('')
   const [mapboxQuery, setMapboxQuery] = useState('')
-  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = setTimeout(() => setCatalogQuery(query.trim()), 300)
@@ -55,6 +54,10 @@ export default function SearchModal() {
     enabled: mapboxQuery.length >= PLACES_SEARCH_MIN_CHARS,
     queryFn: () => searchMapboxPlaces(mapboxQuery, center.lat, center.lng),
   })
+
+  useEffect(() => {
+    if (catalog.isError && catalog.error) toast.error(errorText(catalog.error))
+  }, [catalog.error, catalog.isError])
 
   const results = useMemo(
     () => mergePlaceResults(catalog.data ?? [], mapbox.data ?? []),
@@ -127,7 +130,6 @@ export default function SearchModal() {
   }
 
   async function addPlace(label: string) {
-    setError(null)
     try {
       const address = (await reversePlace(center.lat, center.lng)) ?? 'Pinned location'
       await createSavedPlace({
@@ -138,8 +140,9 @@ export default function SearchModal() {
         landmark: null,
       })
       await client.invalidateQueries({ queryKey: queryKeys.places })
+      toast.success(`${label} saved`)
     } catch (cause) {
-      setError(errorText(cause))
+      toast.error(errorText(cause))
     }
   }
 
@@ -193,11 +196,6 @@ export default function SearchModal() {
                 No places found
               </Text>
             ) : null}
-            {catalog.isError ? (
-              <Text variant="caption" tone="danger">
-                {errorText(catalog.error)}
-              </Text>
-            ) : null}
           </Stack>
         ) : (
           <>
@@ -245,11 +243,6 @@ export default function SearchModal() {
             ) : null}
           </>
         )}
-        {error ? (
-          <Text variant="caption" tone="danger">
-            {error}
-          </Text>
-        ) : null}
       </Stack>
     </Screen>
   )

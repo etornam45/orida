@@ -25,6 +25,7 @@ import {
   Stack,
   StatusPill,
   Text,
+  toast,
 } from '@/ui'
 
 // What the customer most wants to know right now.
@@ -91,7 +92,6 @@ export default function TrackOrder() {
   const rider = useLive((state) => state.rider)
   const client = useQueryClient()
   const [center, setCenter] = useState(order.data?.pickup ?? KUMASI_CENTER)
-  const [codeError, setCodeError] = useState<string | null>(null)
 
   useEffect(() => {
     if (order.data) setCenter(order.data.pickup)
@@ -107,8 +107,11 @@ export default function TrackOrder() {
       const fresh = await rotateDeliveryCode(orderId)
       await saveDeliveryCode(orderId, fresh)
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: ['delivery-code', orderId] }),
-    onError: (cause) => setCodeError(errorText(cause)),
+    onSuccess: () => {
+      toast.success('New delivery code ready')
+      void client.invalidateQueries({ queryKey: ['delivery-code', orderId] })
+    },
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   useEffect(() => {
@@ -260,15 +263,9 @@ export default function TrackOrder() {
                     small
                     disabled={newCode.isPending}
                     onPress={() => {
-                      setCodeError(null)
                       newCode.mutate()
                     }}
                   />
-                ) : null}
-                {codeError ? (
-                  <Text variant="caption" tone="danger">
-                    {codeError}
-                  </Text>
                 ) : null}
               </View>
             ) : null}

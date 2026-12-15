@@ -15,8 +15,8 @@ import {
   Screen,
   SectionLabel,
   Stack,
-  Text,
   TextField,
+  toast,
 } from '@/ui'
 
 const CODE_LENGTH = 6
@@ -32,13 +32,11 @@ export default function DeliverJob() {
   })
   const [code, setCode] = useState('')
   const [photo, setPhoto] = useState<Photo | null>(null)
-  const [error, setError] = useState<string | null>(null)
 
   const codeReady = code.length === CODE_LENGTH
   const ready = codeReady && photo != null
 
   async function capture() {
-    setError(null)
     const shot = await getPhoto()
     if (shot) setPhoto(shot)
   }
@@ -50,12 +48,13 @@ export default function DeliverJob() {
       await markDelivered(orderId, code, key)
     },
     onSuccess: async () => {
+      toast.success('Delivery completed')
       await client.invalidateQueries({ queryKey: queryKeys.orders('jobs') })
       await client.invalidateQueries({ queryKey: queryKeys.order(orderId) })
       await client.invalidateQueries({ queryKey: queryKeys.earnings })
       router.replace('/(ride)/jobs')
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   const data = order.data
@@ -66,16 +65,10 @@ export default function DeliverJob() {
       back
       footer={
         <Stack space={8}>
-          {error ? (
-            <Text variant="caption" tone="danger" align="center">
-              {error}
-            </Text>
-          ) : null}
           <Button
             label={mutation.isPending ? 'Completing' : 'Complete delivery'}
             disabled={!ready || mutation.isPending}
             onPress={() => {
-              setError(null)
               mutation.mutate()
             }}
           />

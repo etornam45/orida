@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { errorText, openDispute } from '@/lib/api'
 import { queryKeys } from '@/lib/query'
-import { Button, List, ListRow, Screen, Stack, Text, TextField } from '@/ui'
+import { Button, List, ListRow, Screen, Stack, Text, TextField, toast } from '@/ui'
 
 const REASONS = [
   'Package damaged',
@@ -24,7 +24,6 @@ export default function DisputeOrder() {
   const client = useQueryClient()
   const [reason, setReason] = useState<string | null>(null)
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
 
   const detail = note.trim()
@@ -37,12 +36,13 @@ export default function DisputeOrder() {
       return openDispute(orderId, text.slice(0, MAX_REASON_LENGTH))
     },
     onSuccess: async () => {
+      toast.success('Report sent')
       setSent(true)
       await client.invalidateQueries({ queryKey: queryKeys.order(orderId) })
       await client.invalidateQueries({ queryKey: queryKeys.orders('sent') })
       await client.invalidateQueries({ queryKey: queryKeys.orders('jobs') })
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   if (sent) {
@@ -73,7 +73,6 @@ export default function DisputeOrder() {
             tone="danger"
             disabled={!ready || submit.isPending}
             onPress={() => {
-              setError(null)
               submit.mutate()
             }}
           />
@@ -101,11 +100,6 @@ export default function DisputeOrder() {
             placeholder={reason === OTHER ? 'Tell us what happened' : 'Add details (optional)'}
             returnKeyType="done"
           />
-        ) : null}
-        {error ? (
-          <Text variant="caption" tone="danger">
-            {error}
-          </Text>
         ) : null}
       </Stack>
     </Screen>

@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { cancelOrder, errorText } from '@/lib/api'
 import { queryKeys } from '@/lib/query'
-import { Button, List, ListRow, Screen, Stack, Text, TextField } from '@/ui'
+import { Button, List, ListRow, Screen, Stack, Text, TextField, toast } from '@/ui'
 
 const REASONS = [
   'Waiting too long',
@@ -23,7 +23,6 @@ export default function CancelOrder() {
   const client = useQueryClient()
   const [reason, setReason] = useState<string | null>(null)
   const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
 
   const detail = note.trim()
   // "Other" needs a few words so the reason is useful; the others can stand alone.
@@ -35,10 +34,11 @@ export default function CancelOrder() {
       return cancelOrder(orderId, text.slice(0, MAX_REASON_LENGTH))
     },
     onSuccess: async () => {
+      toast.success('Request cancelled')
       await client.invalidateQueries({ queryKey: queryKeys.order(orderId) })
       router.replace('/(send)')
     },
-    onError: (cause) => setError(errorText(cause)),
+    onError: (cause) => toast.error(errorText(cause)),
   })
 
   return (
@@ -52,7 +52,6 @@ export default function CancelOrder() {
             tone="danger"
             disabled={!ready || cancel.isPending}
             onPress={() => {
-              setError(null)
               cancel.mutate()
             }}
           />
@@ -80,11 +79,6 @@ export default function CancelOrder() {
             placeholder={reason === OTHER ? 'Tell us why' : 'Add details (optional)'}
             returnKeyType="done"
           />
-        ) : null}
-        {error ? (
-          <Text variant="caption" tone="danger">
-            {error}
-          </Text>
         ) : null}
       </Stack>
     </Screen>
