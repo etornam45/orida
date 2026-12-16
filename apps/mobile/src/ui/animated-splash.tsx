@@ -24,7 +24,7 @@ const INNER_PATH =
 const ART_WIDTH = 529
 const ART_HEIGHT = 500
 const LOGO_SIZE = 80
-const STROKE_WIDTH = 12
+const STROKE_WIDTH = 24
 const PAD = STROKE_WIDTH
 const SCALE = LOGO_SIZE / ART_WIDTH
 const SVG_WIDTH = (ART_WIDTH + PAD * 2) * SCALE
@@ -34,11 +34,11 @@ const INNER_ORIGIN = `${(285 + PAD) * SCALE}px ${(222 + PAD) * SCALE}px`
 /** Measured length of OUTER_PATH — must match so the tip never jumps or stalls. */
 const PATH_LENGTH = 1624
 
-const STROKE_MS = 1400
+const STROKE_MS = 800
 const FILL_MS = 480
 const INNER_MS = 480
-const HOLD_MS = 900
-const EXIT_MS = 320
+const HOLD_MS = 700
+const EXIT_MS = 120
 const FILL_DELAY = STROKE_MS
 const INNER_DELAY = STROKE_MS + 40
 // Mount the app after the bloom finishes so Mapbox can't steal frames mid-fill.
