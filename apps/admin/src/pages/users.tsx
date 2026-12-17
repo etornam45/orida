@@ -57,6 +57,7 @@ interface IssuedOtp {
   userId: string
   code: string
   expiresAt: string
+  user?: UserRow
 }
 
 function parseExpiryMinutes(value: string): number | null {
@@ -169,14 +170,54 @@ export function UsersPage() {
     setCreateOpen(true)
   }
 
-  function openOtp(user: UserRow) {
+  function showIssued(next: IssuedOtp) {
+    setIssued(next)
+    setCodeOpen(true)
+  }
+
+  async function openOtp(user: UserRow) {
+    if (user.is_blocked) return
+    try {
+      const live = await get<{ id: string; code: string | null; expiresAt: string | null }>(
+        `/admin/users/${user.id}/otp`,
+      )
+      if (live.code && live.expiresAt) {
+        showIssued({
+          userId: user.id,
+          code: live.code,
+          expiresAt: live.expiresAt,
+          user,
+        })
+        return
+      }
+    } catch (caught) {
+      toast.error(errorMessage(caught))
+      return
+    }
     setOtpExpiry(DEFAULT_OTP_MINUTES)
     otpDialog.show(user)
   }
 
-  function showIssued(next: IssuedOtp) {
-    setIssued(next)
-    setCodeOpen(true)
+  function openGenerateNew() {
+    if (!issued) return
+    const user =
+      issued.user ??
+      data?.items.find((row) => row.id === issued.userId) ??
+      (sheet.target?.id === issued.userId ? sheet.target : null) ??
+      (otpDialog.target?.id === issued.userId ? otpDialog.target : null) ?? {
+        id: issued.userId,
+        full_name: null,
+        phone_e164: '',
+        role: 'customer' as const,
+        is_blocked: false,
+        rating_avg: '0',
+        signup_channel: 'admin',
+        created_at: new Date().toISOString(),
+        is_rider: false,
+      }
+    setCodeOpen(false)
+    setOtpExpiry(DEFAULT_OTP_MINUTES)
+    otpDialog.show(user)
   }
 
   const ready =
@@ -229,7 +270,22 @@ export function UsersPage() {
         role: createRole,
         expiresInMinutes: createMinutes,
       })
-      showIssued({ userId: result.id, code: result.code, expiresAt: result.expiresAt })
+      showIssued({
+        userId: result.id,
+        code: result.code,
+        expiresAt: result.expiresAt,
+        user: {
+          id: result.id,
+          full_name: createName.trim() || null,
+          phone_e164: createPhone.trim(),
+          role: createRole as UserRow['role'],
+          is_blocked: false,
+          rating_avg: '0',
+          signup_channel: 'admin',
+          created_at: new Date().toISOString(),
+          is_rider: false,
+        },
+      })
     }, 'User created')
     if (ok) {
       setCreateOpen(false)
@@ -245,7 +301,12 @@ export function UsersPage() {
         `/admin/users/${user.id}/otp`,
         { expiresInMinutes: otpMinutes },
       )
-      showIssued({ userId: result.id, code: result.code, expiresAt: result.expiresAt })
+      showIssued({
+        userId: result.id,
+        code: result.code,
+        expiresAt: result.expiresAt,
+        user,
+      })
     }, 'Login code generated')
     if (ok) otpDialog.close()
   }
@@ -413,7 +474,7 @@ export function UsersPage() {
               Generate login code for {otpDialog.target?.full_name ?? 'this user'}
             </DialogTitle>
             <DialogDescription>
-              The code is shown once here. You can text it afterwards if you want.
+              Generates a new login code. You can copy it or text it afterwards.
             </DialogDescription>
           </DialogHeader>
           <Field id="otp-expiry" label="Expires in (minutes)" hint="1 to 43200 (30 days).">
@@ -449,6 +510,9 @@ export function UsersPage() {
             {issued?.code}
           </p>
           <DialogFooter>
+            <Button variant="secondary" onClick={openGenerateNew}>
+              Generate new
+            </Button>
             <Button variant="secondary" onClick={() => void copyCode()}>
               Copy
             </Button>
@@ -594,7 +658,7 @@ function UserSheet({
   isSelf: boolean
   onEdit: (user: UserRow) => void
   onRole: (user: UserRow) => void
-  onOtp: (user: UserRow) => void
+  onOtp: (user: UserRow) => void | Promise<void>
   onBlock: (user: UserRow) => void
   onUnblock: (user: UserRow) => void
 }) {
@@ -617,9 +681,9 @@ function UserSheet({
             <Button
               variant="secondary"
               disabled={current.is_blocked}
-              onClick={() => onOtp(current)}
+              onClick={() => void onOtp(current)}
             >
-              Generate login code
+              Login code
             </Button>
             {isSelf ? (
               <p className="text-caption text-muted-foreground">
