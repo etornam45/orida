@@ -98,17 +98,59 @@ describe('auth: OTP login', () => {
     for (let i = 0; i < 3; i += 1) {
       const response = await apiRequest('/v1/auth/otp/request', {
         method: 'POST',
-        body: { phone },
+        body: { phone, resend: true },
       })
       expect(response.status).toBe(200)
     }
 
     const limited = await apiRequest('/v1/auth/otp/request', {
       method: 'POST',
-      body: { phone },
+      body: { phone, resend: true },
     })
     expect(limited.status).toBe(429)
     expect(limited.body.code).toBe('OTP_RATE_LIMITED')
+  })
+
+  it('reuses a live OTP on request and only mints a new one on resend', async () => {
+    const phone = nextPhone()
+    const first = await apiRequest('/v1/auth/otp/request', {
+      method: 'POST',
+      body: { phone },
+    })
+    expect(first.status).toBe(200)
+    const code = await latestSmsCode()
+
+    const [before] = await sql<{ count: string }[]>`
+      SELECT count(*)::text AS count FROM otp_codes WHERE phone_e164 = ${phone}
+    `
+
+    const reused = await apiRequest('/v1/auth/otp/request', {
+      method: 'POST',
+      body: { phone },
+    })
+    expect(reused.status).toBe(200)
+    expect(await latestSmsCode()).toBe(code)
+
+    const [afterReuse] = await sql<{ count: string }[]>`
+      SELECT count(*)::text AS count FROM otp_codes WHERE phone_e164 = ${phone}
+    `
+    expect(Number(afterReuse?.count ?? 0)).toBe(Number(before?.count ?? 0))
+
+    const resent = await apiRequest('/v1/auth/otp/request', {
+      method: 'POST',
+      body: { phone, resend: true },
+    })
+    expect(resent.status).toBe(200)
+    const nextCode = await latestSmsCode()
+    expect(nextCode).not.toBe(code)
+
+    const [afterResend] = await sql<{ count: string }[]>`
+      SELECT count(*)::text AS count FROM otp_codes WHERE phone_e164 = ${phone}
+    `
+    expect(Number(afterResend?.count ?? 0)).toBe(Number(before?.count ?? 0) + 1)
+
+    const verified = await verify(phone, nextCode)
+    expect(verified.status).toBe(200)
   })
 
   it('rejects an invalid phone number', async () => {

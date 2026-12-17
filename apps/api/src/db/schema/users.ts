@@ -43,6 +43,8 @@ export const otpCodes = pgTable(
     id: uuid('id').primaryKey(),
     phoneE164: text('phone_e164').notNull(),
     codeHash: text('code_hash').notNull(),
+    /** AES-GCM sealed digits so a later request can text the same code. */
+    codeEnc: text('code_enc'),
     attempts: smallint('attempts').notNull().default(0),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     consumedAt: timestamp('consumed_at', { withTimezone: true }),

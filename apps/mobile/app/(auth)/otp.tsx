@@ -97,7 +97,7 @@ export default function OtpScreen() {
     onError: (cause) => toast.error(errorText(cause)),
   })
   const resend = useMutation({
-    mutationFn: () => requestOtp(phone),
+    mutationFn: () => requestOtp(phone, { resend: true }),
     onSuccess: () => {
       setRetryAt(null)
       toast.success('New code sent')

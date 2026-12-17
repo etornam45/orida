@@ -489,6 +489,29 @@ export const adminRoutes = new Elysia({ prefix: '/admin', detail: { tags: ['Admi
       params: idParams,
     },
   )
+  .get(
+    '/users/:id/otp',
+    async ({ params }) => {
+      if (!isUuid(params.id)) throw ApiError.notFound('User not found')
+      const [user] = await sql<{ phone_e164: string; is_blocked: boolean }[]>`
+        SELECT phone_e164, is_blocked FROM users WHERE id = ${params.id}
+      `
+      if (!user) throw ApiError.notFound('User not found')
+      if (user.is_blocked) throw ApiError.forbidden('This account is blocked')
+
+      const otp = await authService.peekLiveOtp(user.phone_e164)
+      return {
+        id: params.id,
+        code: otp?.code ?? null,
+        expiresAt: otp?.expiresAt ?? null,
+      }
+    },
+    {
+      ...adminOnly(),
+      detail: { summary: 'Show the current live login OTP for a user, if any' },
+      params: idParams,
+    },
+  )
   .post(
     '/users/:id/otp',
     async ({ params, body }) => {

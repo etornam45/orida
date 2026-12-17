@@ -149,8 +149,16 @@ export function errorText(error: unknown): string {
   return 'Request failed'
 }
 
-export async function requestOtp(phone: string): Promise<void> {
-  unwrap(await api.client.v1.auth.otp.request.post({ phone }))
+export async function requestOtp(
+  phone: string,
+  options: { resend?: boolean } = {},
+): Promise<void> {
+  unwrap(
+    await api.client.v1.auth.otp.request.post({
+      phone,
+      ...(options.resend ? { resend: true } : {}),
+    }),
+  )
 }
 
 export async function verifyOtp(

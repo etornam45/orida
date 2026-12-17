@@ -10,7 +10,7 @@ import {
 } from '@orida/shared'
 import { env } from '../../config/env'
 import { db, sql } from '../../db/client'
-import { generateOtpCode, hashOtp, verifyOtp } from '../../lib/otp'
+import { generateOtpCode, hashOtp, openOtp, sealOtp, verifyOtp } from '../../lib/otp'
 import { checkRateLimit } from '../../lib/rate-limit'
 import { generateOpaqueToken, hashToken, newId } from '../../lib/tokens'
 import { enqueue } from '../../queue/enqueue'
@@ -83,8 +83,58 @@ async function withListedAdminRole(tx: repo.Tx, user: repo.UserRow): Promise<rep
   return repo.setUserRole(tx, user.id, 'admin')
 }
 
-export async function requestOtp(phoneInput: string, ip: string): Promise<RequestOtpResult> {
+function otpExpiryPhrase(expiresAt: Date): string {
+  const minutes = Math.max(1, Math.round((expiresAt.getTime() - Date.now()) / 60_000))
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`
+  const hours = Math.round(minutes / 60)
+  if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'}`
+  const days = Math.round(hours / 24)
+  return `${days} day${days === 1 ? '' : 's'}`
+}
+
+export async function requestOtp(
+  phoneInput: string,
+  ip: string,
+  options: { resend?: boolean } = {},
+): Promise<RequestOtpResult> {
   const phone = requirePhone(phoneInput)
+  const resend = options.resend === true
+
+  if (!resend) {
+    const existing = await repo.findLatestOtp(phone)
+    if (
+      existing &&
+      existing.expiresAt.getTime() > Date.now() &&
+      existing.attempts < OTP_MAX_ATTEMPTS
+    ) {
+      const ipLimit = await checkRateLimit(
+        `otp:ip:${ip}`,
+        OTP_REQUESTS_PER_IP_PER_HOUR,
+        60 * 60 * 1000,
+      )
+      if (!ipLimit.allowed) {
+        throw new ApiError('OTP_RATE_LIMITED', 429, 'Too many codes requested.', {
+          retryAfterSeconds: Math.ceil(ipLimit.retryAfterMs / 1000),
+        })
+      }
+
+      const code = openOtp(existing.codeEnc)
+      if (code) {
+        await enqueue(
+          sql,
+          'notify.sms',
+          {
+            to: phone,
+            kind: 'otp',
+            message: `Your Orida code is ${code}. It expires in ${otpExpiryPhrase(existing.expiresAt)}.`,
+          },
+          { key: `otp-sms:${existing.id}`, priority: 10, maxAttempts: 3 },
+        )
+      }
+
+      return { sent: true, expiresAt: existing.expiresAt.toISOString() }
+    }
+  }
 
   const windowStart = new Date(Date.now() - OTP_REQUEST_WINDOW_MS)
   const recent = await repo.countRecentOtps(phone, windowStart)
@@ -110,7 +160,13 @@ export async function requestOtp(phoneInput: string, ip: string): Promise<Reques
   const id = newId()
   const expiresAt = new Date(Date.now() + OTP_TTL_MS)
 
-  await repo.insertOtp({ id, phoneE164: phone, codeHash, expiresAt })
+  await repo.insertOtp({
+    id,
+    phoneE164: phone,
+    codeHash,
+    codeEnc: sealOtp(code),
+    expiresAt,
+  })
 
   await enqueue(
     sql,
@@ -118,7 +174,7 @@ export async function requestOtp(phoneInput: string, ip: string): Promise<Reques
     {
       to: phone,
       kind: 'otp',
-      message: `Your Orida code is ${code}. It expires in 5 minutes.`,
+      message: `Your Orida code is ${code}. It expires in ${otpExpiryPhrase(expiresAt)}.`,
     },
     { key: `otp-sms:${id}`, priority: 10, maxAttempts: 3 },
   )
@@ -141,13 +197,24 @@ function requireExpiryMinutes(expiresInMinutes: number): number {
   return expiresInMinutes
 }
 
-function otpExpiryPhrase(expiresAt: Date): string {
-  const minutes = Math.max(1, Math.round((expiresAt.getTime() - Date.now()) / 60_000))
-  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`
-  const hours = Math.round(minutes / 60)
-  if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'}`
-  const days = Math.round(hours / 24)
-  return `${days} day${days === 1 ? '' : 's'}`
+/** Latest live login code for admin display, if one can still be opened. */
+export async function peekLiveOtp(
+  phoneInput: string,
+): Promise<{ code: string; expiresAt: string } | null> {
+  const phone = requirePhone(phoneInput)
+  const existing = await repo.findLatestOtp(phone)
+  if (
+    !existing ||
+    existing.expiresAt.getTime() <= Date.now() ||
+    existing.attempts >= OTP_MAX_ATTEMPTS
+  ) {
+    return null
+  }
+
+  const code = openOtp(existing.codeEnc)
+  if (!code) return null
+
+  return { code, expiresAt: existing.expiresAt.toISOString() }
 }
 
 /** Admin-issued login code: custom expiry, no rate limit, no SMS. */
@@ -162,7 +229,13 @@ export async function issueAdminOtp(
   const id = newId()
   const expiresAt = new Date(Date.now() + minutes * 60_000)
 
-  await repo.insertOtp({ id, phoneE164: phone, codeHash, expiresAt })
+  await repo.insertOtp({
+    id,
+    phoneE164: phone,
+    codeHash,
+    codeEnc: sealOtp(code),
+    expiresAt,
+  })
 
   return { code, expiresAt: expiresAt.toISOString() }
 }

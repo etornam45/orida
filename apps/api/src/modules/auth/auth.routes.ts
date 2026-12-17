@@ -38,12 +38,13 @@ export const authRoutes = new Elysia({ prefix: '/auth', detail: { tags: ['Auth']
     '/otp/request',
     async ({ body, request, server }) => {
       const ip = getClientIp(request, server as RequestIpServer | undefined, env.TRUST_PROXY)
-      return service.requestOtp(body.phone, ip)
+      return service.requestOtp(body.phone, ip, { resend: body.resend })
     },
     {
       detail: { summary: 'Request an OTP for phone login' },
       body: t.Object({
         phone: t.String({ minLength: 6, maxLength: 24 }),
+        resend: t.Optional(t.Boolean()),
       }),
     },
   )

@@ -428,4 +428,124 @@ describe('admin users', () => {
     })
     expect(blockedSms.status).toBe(403)
   })
+
+  it('lets an admin peek a live OTP after issuing it', async () => {
+    const phone = '0248877664'
+    const created = await apiRequest('/v1/admin/users', {
+      method: 'POST',
+      token: admin.token,
+      body: {
+        phone,
+        fullName: 'OTP Peek',
+        role: 'customer',
+        expiresInMinutes: 30,
+      },
+    })
+    expect(created.status).toBe(201)
+
+    const peeked = await apiRequest(`/v1/admin/users/${created.body.id}/otp`, {
+      token: admin.token,
+    })
+    expect(peeked.status).toBe(200)
+    expect(peeked.body.code).toBe(created.body.code)
+    expect(peeked.body.expiresAt).toBe(created.body.expiresAt)
+
+    await apiRequest('/v1/auth/otp/verify', {
+      method: 'POST',
+      body: { phone, code: created.body.code, deviceId: 'peek-otp' },
+    })
+
+    const gone = await apiRequest(`/v1/admin/users/${created.body.id}/otp`, {
+      token: admin.token,
+    })
+    expect(gone.status).toBe(200)
+    expect(gone.body.code).toBeNull()
+    expect(gone.body.expiresAt).toBeNull()
+  })
+
+  it('reuses an admin-issued OTP on login request unless resend is true', async () => {
+    const phone = '0248877665'
+    const created = await apiRequest('/v1/admin/users', {
+      method: 'POST',
+      token: admin.token,
+      body: {
+        phone,
+        fullName: 'OTP Reuse',
+        role: 'customer',
+        expiresInMinutes: 30,
+      },
+    })
+    expect(created.status).toBe(201)
+    const adminCode = created.body.code as string
+    const userId = created.body.id as string
+    const [user] = await sql<{ phone_e164: string }[]>`
+      SELECT phone_e164 FROM users WHERE id = ${userId}
+    `
+    const e164 = user!.phone_e164
+
+    const [otpBefore] = await sql<{ count: string }[]>`
+      SELECT count(*)::text AS count FROM otp_codes WHERE phone_e164 = ${e164}
+    `
+    const otpCountBefore = Number(otpBefore?.count ?? 0)
+
+    const reused = await apiRequest('/v1/auth/otp/request', {
+      method: 'POST',
+      body: { phone },
+    })
+    expect(reused.status).toBe(200)
+    expect(reused.body.sent).toBe(true)
+
+    const [afterReuse] = await sql<{ count: string }[]>`
+      SELECT count(*)::text AS count FROM otp_codes WHERE phone_e164 = ${e164}
+    `
+    expect(Number(afterReuse?.count ?? 0)).toBe(otpCountBefore)
+    expect(await latestSmsCode()).toBe(adminCode)
+
+    const verified = await apiRequest('/v1/auth/otp/verify', {
+      method: 'POST',
+      body: {
+        phone,
+        code: adminCode,
+        deviceId: 'reuse-admin-otp',
+      },
+    })
+    expect(verified.status).toBe(200)
+
+    const reissued = await apiRequest(`/v1/admin/users/${userId}/otp`, {
+      method: 'POST',
+      token: admin.token,
+      body: { expiresInMinutes: 30 },
+    })
+    expect(reissued.status).toBe(200)
+    const previousCode = reissued.body.code as string
+
+    const replaced = await apiRequest('/v1/auth/otp/request', {
+      method: 'POST',
+      body: { phone, resend: true },
+    })
+    expect(replaced.status).toBe(200)
+
+    const newCode = await latestSmsCode()
+    expect(newCode).not.toBe(previousCode)
+
+    const oldRejected = await apiRequest('/v1/auth/otp/verify', {
+      method: 'POST',
+      body: {
+        phone,
+        code: previousCode,
+        deviceId: 'resend-admin-otp',
+      },
+    })
+    expect(oldRejected.status).toBe(401)
+
+    const newVerified = await apiRequest('/v1/auth/otp/verify', {
+      method: 'POST',
+      body: {
+        phone,
+        code: newCode,
+        deviceId: 'resend-admin-otp',
+      },
+    })
+    expect(newVerified.status).toBe(200)
+  })
 })
