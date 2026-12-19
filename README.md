@@ -49,8 +49,9 @@ Attach Coolify domains to these **container** ports (`ports:` in compose — Coo
 |------------|---------|------|
 | https://orida.tolano.app | `api` | `3000` |
 | Admin UI (your admin hostname) | `admin` | `8080` |
+| https://s3.orida.tolano.app | `garage` | `3900` |
 
-Do **not** publish `postgres`, `worker`, or `garage`.
+Do **not** publish `postgres` or `worker`.
 
 After DNS is live:
 

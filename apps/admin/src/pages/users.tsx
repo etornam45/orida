@@ -202,7 +202,7 @@ export function UsersPage() {
     if (!issued) return
     const user =
       issued.user ??
-      data?.items.find((row) => row.id === issued.userId) ??
+      data?.rows.find((row) => row.id === issued.userId) ??
       (sheet.target?.id === issued.userId ? sheet.target : null) ??
       (otpDialog.target?.id === issued.userId ? otpDialog.target : null) ?? {
         id: issued.userId,
